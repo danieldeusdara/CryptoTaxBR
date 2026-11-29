@@ -1,0 +1,39 @@
+---
+description: Diretrizes permanentes do CryptoTax BR (arquitetura, domínio fiscal e segurança)
+alwaysApply: true
+---
+
+# CryptoTax BR — Instruções do projeto (Cursor)
+
+## Contexto
+Aplicação brasileira de contabilidade de criptoativos e apoio à apuração fiscal. Consulte `docs/PRD.md`, `docs/ARCHITECTURE.md` e `docs/DOMAIN-MODEL.md` antes de alterações relevantes.
+
+## Arquitetura (obrigatório)
+- Respeitar **Modular Monolith + Clean Architecture**: Domain → Application → Infrastructure; Web como composição.
+- **Domain** e **Application** não devem referenciar EF Core, ASP.NET, Blazor ou SDKs de exchange/blockchain.
+- Não colocar regras de negócio, contábeis ou tributárias em componentes Blazor, controllers ou entidades EF.
+- Evitar abstrações e refatorações amplas sem justificativa na história atual.
+- Novos casos de uso: preferir **Vertical Slices** em `CryptoTaxBR.Application/Features/`.
+- Explicar decisões arquiteturais quando impactarem significativamente o projeto.
+
+## Domínio fiscal e dados (não inventar)
+- **Não inventar** regras ou pressupostos tributários brasileiros sem fonte versionada e revisão.
+- **Preservar registros brutos** de importações; correções não apagam evidência de origem.
+- **Idempotência** obrigatória em importações futuras.
+- Valores, preços ou classificações **desconhecidos ou incompletos**: tratar como pendente de revisão — **nunca** assumir zero automaticamente.
+- **Transferências entre carteiras do mesmo proprietário** não são alienações tributáveis por padrão.
+- Usar **`decimal`** (e `numeric` no PostgreSQL) para quantidades e valores financeiros — nunca `float`/`double` em cálculos.
+
+## Segurança
+- **Nunca** solicitar, armazenar, logar ou processar seed phrases ou chaves privadas.
+- Integrações com blockchains: somente leitura, endereços públicos.
+- Não versionar segredos; usar configuração por ambiente e User Secrets em desenvolvimento.
+
+## Qualidade
+- Nullable reference types e convenções do repositório.
+- Testes para comportamentos relevantes de negócio e invariantes de domínio.
+- **Uma tarefa bem definida por vez**; não implementar lotes grandes de features de uma só vez.
+- Não afirmar que testes passaram sem executá-los.
+
+## Referência em inglês
+Detalhes adicionais de produto e workflow: ver também as seções históricas nos mesmos arquivos em `docs/` (parcialmente em inglês na v0.1).
