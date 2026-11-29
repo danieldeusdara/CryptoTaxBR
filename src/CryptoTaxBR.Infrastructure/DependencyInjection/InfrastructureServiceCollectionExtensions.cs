@@ -1,4 +1,6 @@
+using CryptoTaxBR.Application.Abstractions.Persistence;
 using CryptoTaxBR.Infrastructure.Persistence;
+using CryptoTaxBR.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,12 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString));
+
+        services.AddScoped<INetworkRepository, NetworkRepository>();
+        services.AddScoped<IAssetRepository, AssetRepository>();
+        services.AddScoped<IWalletRepository, WalletRepository>();
+        services.AddScoped<IOwnerProfileRepository, OwnerProfileRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
     }

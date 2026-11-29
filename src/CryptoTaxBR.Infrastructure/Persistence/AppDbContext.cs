@@ -1,7 +1,31 @@
+using CryptoTaxBR.Domain.Assets;
+using CryptoTaxBR.Domain.Networks;
+using CryptoTaxBR.Domain.Owners;
+using CryptoTaxBR.Domain.Wallets;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryptoTaxBR.Infrastructure.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public DbSet<OwnerProfile> OwnerProfiles => Set<OwnerProfile>();
+
+    public DbSet<Network> Networks => Set<Network>();
+
+    public DbSet<Asset> Assets => Set<Asset>();
+
+    public DbSet<Wallet> Wallets => Set<Wallet>();
+
+    public DbSet<WalletAddress> WalletAddresses => Set<WalletAddress>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<decimal>().HavePrecision(38, 18);
+        configurationBuilder.Properties<decimal?>().HavePrecision(38, 18);
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
 }
