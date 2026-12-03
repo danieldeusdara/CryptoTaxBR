@@ -19,8 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\CryptoTaxBR.Application\CryptoTaxBR.Application.csproj" />
-    <ProjectReference Include="..\..\src\CryptoTaxBR.Domain\CryptoTaxBR.Domain.csproj" />
+    <ProjectReference Include="..\..\src\2. Application\CryptoTaxBR.Application\CryptoTaxBR.Application.csproj" />
+    <ProjectReference Include="..\..\src\3. Domain\CryptoTaxBR.Domain\CryptoTaxBR.Domain.csproj" />
   </ItemGroup>
 
 </Project>

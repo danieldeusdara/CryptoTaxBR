@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\CryptoTaxBR.Application\CryptoTaxBR.Application.csproj" />
+    <ProjectReference Include="..\..\2. Application\CryptoTaxBR.Application\CryptoTaxBR.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>

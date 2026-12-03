@@ -1,9 +1,15 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/CryptoTaxBR.Application/CryptoTaxBR.Application.csproj" />
-    <Project Path="src/CryptoTaxBR.Domain/CryptoTaxBR.Domain.csproj" />
-    <Project Path="src/CryptoTaxBR.Infrastructure/CryptoTaxBR.Infrastructure.csproj" />
-    <Project Path="src/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj" />
+  <Folder Name="/1. Presentation/">
+    <Project Path="src/1. Presentation/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj" />
+  </Folder>
+  <Folder Name="/2. Application/">
+    <Project Path="src/2. Application/CryptoTaxBR.Application/CryptoTaxBR.Application.csproj" />
+  </Folder>
+  <Folder Name="/3. Domain/">
+    <Project Path="src/3. Domain/CryptoTaxBR.Domain/CryptoTaxBR.Domain.csproj" />
+  </Folder>
+  <Folder Name="/4. Infra/">
+    <Project Path="src/4. Infra/CryptoTaxBR.Infrastructure/CryptoTaxBR.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryptoTaxBR.Application.Tests/CryptoTaxBR.Application.Tests.csproj" />

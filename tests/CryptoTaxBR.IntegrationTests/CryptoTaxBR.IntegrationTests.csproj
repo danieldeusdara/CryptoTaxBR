@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\CryptoTaxBR.Infrastructure\CryptoTaxBR.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\CryptoTaxBR.Web\CryptoTaxBR.Web.csproj" />
+    <ProjectReference Include="..\..\src\4. Infra\CryptoTaxBR.Infrastructure\CryptoTaxBR.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\1. Presentation\CryptoTaxBR.Web\CryptoTaxBR.Web.csproj" />
   </ItemGroup>
 
 </Project>

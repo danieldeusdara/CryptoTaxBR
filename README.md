@@ -49,10 +49,14 @@ Infrastructure ──► Application ──► Domain
 ```text
 CryptoTaxBR/
 ├── src/
-│   ├── CryptoTaxBR.Domain/
-│   ├── CryptoTaxBR.Application/
-│   ├── CryptoTaxBR.Infrastructure/
-│   └── CryptoTaxBR.Web/
+│   ├── 1. Presentation/
+│   │   └── CryptoTaxBR.Web/
+│   ├── 2. Application/
+│   │   └── CryptoTaxBR.Application/
+│   ├── 3. Domain/
+│   │   └── CryptoTaxBR.Domain/
+│   └── 4. Infra/
+│       └── CryptoTaxBR.Infrastructure/
 ├── tests/
 │   ├── CryptoTaxBR.Domain.Tests/
 │   ├── CryptoTaxBR.Application.Tests/
@@ -104,7 +108,7 @@ A aplicação lê `ConnectionStrings:DefaultConnection`. **Não commite senhas.*
 1. Copie o exemplo de desenvolvimento:
 
    ```powershell
-   Copy-Item src/CryptoTaxBR.Web/appsettings.Development.example.json src/CryptoTaxBR.Web/appsettings.Development.json
+   Copy-Item src/1. Presentation/CryptoTaxBR.Web/appsettings.Development.example.json src/1. Presentation/CryptoTaxBR.Web/appsettings.Development.json
    ```
 
 2. Ajuste a senha para coincidir com `POSTGRES_PASSWORD` do `.env`.
@@ -118,8 +122,8 @@ A aplicação lê `ConnectionStrings:DefaultConnection`. **Não commite senhas.*
 Alternativa: [User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets):
 
 ```powershell
-dotnet user-secrets init --project src/CryptoTaxBR.Web
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;..." --project src/CryptoTaxBR.Web
+dotnet user-secrets init --project src/1. Presentation/CryptoTaxBR.Web
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;..." --project src/1. Presentation/CryptoTaxBR.Web
 ```
 
 ## Migrations (EF Core)
@@ -128,23 +132,23 @@ Na raiz do repositório:
 
 ```powershell
 dotnet ef database update `
-  --project src/CryptoTaxBR.Infrastructure/CryptoTaxBR.Infrastructure.csproj `
-  --startup-project src/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj
+  --project src/4. Infra/CryptoTaxBR.Infrastructure/CryptoTaxBR.Infrastructure.csproj `
+  --startup-project src/1. Presentation/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj
 ```
 
 Nova migration após alterar o modelo:
 
 ```powershell
 dotnet ef migrations add NomeDaMigration `
-  --project src/CryptoTaxBR.Infrastructure/CryptoTaxBR.Infrastructure.csproj `
-  --startup-project src/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj `
+  --project src/4. Infra/CryptoTaxBR.Infrastructure/CryptoTaxBR.Infrastructure.csproj `
+  --startup-project src/1. Presentation/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj `
   --output-dir Persistence/Migrations
 ```
 
 ## Executar a aplicação
 
 ```powershell
-dotnet run --project src/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj
+dotnet run --project src/1. Presentation/CryptoTaxBR.Web/CryptoTaxBR.Web.csproj
 ```
 
 Abra a URL exibida no terminal (HTTPS). Health check: `GET /health` (requer PostgreSQL acessível para status *Healthy*).
@@ -169,7 +173,7 @@ dotnet test --filter "FullyQualifiedName~PostgresConnectionTests"
 | `dotnet restore` | Restaura pacotes NuGet |
 | `dotnet build` | Compila a solução |
 | `dotnet test` | Executa testes |
-| `dotnet run --project src/CryptoTaxBR.Web` | Sobe a aplicação Web |
+| `dotnet run --project src/1. Presentation/CryptoTaxBR.Web` | Sobe a aplicação Web |
 | `dotnet ef database update ...` | Aplica migrations |
 
 ## Segurança

@@ -46,39 +46,43 @@ Suggested solution:
 ```text
 CryptoTaxBR.sln
 src/
-  CryptoTaxBR.Domain/
-    Common/
-    Assets/
-    Transactions/
-    Accounting/
-    Reconciliation/
-    Tax/
-  CryptoTaxBR.Application/
-    Abstractions/
-    Assets/
-    Wallets/
-    Imports/
-    Transactions/
-    Reconciliation/
-    Accounting/
-    Tax/
-    Reporting/
-  CryptoTaxBR.Infrastructure/
-    Persistence/
-      Configurations/
-      Migrations/
-    Importers/
-    Blockchain/
-    Pricing/
-    Jobs/
-    Clock/
-  CryptoTaxBR.Web/
-    Components/
-    Pages/
-    Layout/
-    Authentication/
-    Endpoints/
-    DependencyInjection/
+  1. Presentation/
+    CryptoTaxBR.Web/
+      Components/
+      Pages/
+      Layout/
+      Authentication/
+      Endpoints/
+      DependencyInjection/
+  2. Application/
+    CryptoTaxBR.Application/
+      Abstractions/
+      Assets/
+      Wallets/
+      Imports/
+      Transactions/
+      Reconciliation/
+      Accounting/
+      Tax/
+      Reporting/
+  3. Domain/
+    CryptoTaxBR.Domain/
+      Common/
+      Assets/
+      Transactions/
+      Accounting/
+      Reconciliation/
+      Tax/
+  4. Infra/
+    CryptoTaxBR.Infrastructure/
+      Persistence/
+        Configurations/
+        Migrations/
+      Importers/
+      Blockchain/
+      Pricing/
+      Jobs/
+      Clock/
 tests/
   CryptoTaxBR.Domain.Tests/
   CryptoTaxBR.Application.Tests/
