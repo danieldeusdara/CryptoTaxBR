@@ -1,0 +1,165 @@
+@page "/networks"
+@inject ListNetworksHandler ListNetworks
+@inject CreateNetworkHandler CreateNetwork
+
+<PageTitle>Redes</PageTitle>
+
+<main class="catalog">
+    <h1>Redes</h1>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+    }
+
+    <table>
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Chave</th>
+                <th>Família</th>
+                <th>Chain ID</th>
+                <th>Ativa</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (items.Count == 0)
+            {
+                <tr>
+                    <td colspan="5">Nenhuma rede cadastrada.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in items)
+                {
+                    <tr>
+                        <td>@item.Name</td>
+                        <td>@item.NetworkKey</td>
+                        <td>@item.Family</td>
+                        <td>@(item.ChainId?.ToString() ?? "—")</td>
+                        <td>@(item.IsActive ? "Sim" : "Não")</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+
+    <h2>Nova rede</h2>
+    <form @onsubmit="CreateAsync">
+        <label>
+            Nome
+            <input @bind="name" />
+        </label>
+        <label>
+            Chave
+            <input @bind="networkKey" placeholder="ethereum-mainnet" />
+        </label>
+        <label>
+            Família
+            <select @bind="family">
+                <option value="@NetworkFamily.Evm">EVM</option>
+                <option value="@NetworkFamily.Solana">Solana</option>
+                <option value="@NetworkFamily.Other">Outra</option>
+            </select>
+        </label>
+        <label>
+            Chain ID
+            <input @bind="chainIdText" inputmode="numeric" />
+        </label>
+        <label>
+            URL do explorador
+            <input @bind="explorerBaseUrl" />
+        </label>
+        <button type="submit" disabled="@busy">Criar</button>
+    </form>
+</main>
+
+@code {
+    private List<NetworkResponse> items = [];
+    private string name = string.Empty;
+    private string networkKey = string.Empty;
+    private NetworkFamily family = NetworkFamily.Evm;
+    private string chainIdText = string.Empty;
+    private string explorerBaseUrl = string.Empty;
+    private string? statusMessage;
+    private bool statusOk;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var result = await ListNetworks.HandleAsync(new ListNetworksQuery(), CancellationToken.None);
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            items = result.Value!.ToList();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        busy = true;
+        try
+        {
+            long? chainId = null;
+            if (!string.IsNullOrWhiteSpace(chainIdText))
+            {
+                if (!long.TryParse(chainIdText.Trim(), out var parsed))
+                {
+                    SetStatus("Chain ID deve ser um número inteiro.", false);
+                    return;
+                }
+
+                chainId = parsed;
+            }
+
+            var result = await CreateNetwork.HandleAsync(
+                new CreateNetworkCommand(
+                    name.Trim(),
+                    networkKey.Trim(),
+                    family,
+                    chainId,
+                    string.IsNullOrWhiteSpace(explorerBaseUrl) ? null : explorerBaseUrl.Trim()),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            name = string.Empty;
+            networkKey = string.Empty;
+            chainIdText = string.Empty;
+            explorerBaseUrl = string.Empty;
+            family = NetworkFamily.Evm;
+            SetStatus("Rede criada.", true);
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void SetStatus(string message, bool ok)
+    {
+        statusMessage = message;
+        statusOk = ok;
+    }
+}

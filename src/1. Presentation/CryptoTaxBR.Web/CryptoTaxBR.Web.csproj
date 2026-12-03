@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\2. Application\CryptoTaxBR.Application\CryptoTaxBR.Application.csproj" />
+    <ProjectReference Include="..\..\3. Domain\CryptoTaxBR.Domain\CryptoTaxBR.Domain.csproj" />
     <ProjectReference Include="..\..\4. Infra\CryptoTaxBR.Infrastructure\CryptoTaxBR.Infrastructure.csproj" />
   </ItemGroup>
 

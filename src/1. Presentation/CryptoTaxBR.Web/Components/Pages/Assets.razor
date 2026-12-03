@@ -1,0 +1,289 @@
+@page "/assets"
+@inject ListAssetsHandler ListAssets
+@inject CreateAssetHandler CreateAsset
+@inject ListNetworksHandler ListNetworks
+
+<PageTitle>Ativos</PageTitle>
+
+<main class="catalog">
+    <h1>Ativos</h1>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+    }
+
+    <table>
+        <thead>
+            <tr>
+                <th>Símbolo</th>
+                <th>Nome</th>
+                <th>Tipo</th>
+                <th>Chave canônica</th>
+                <th>Rede</th>
+                <th>Decimais</th>
+                <th>Ativo</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (items.Count == 0)
+            {
+                <tr>
+                    <td colspan="7">Nenhum ativo cadastrado.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in items)
+                {
+                    <tr>
+                        <td>@item.Symbol</td>
+                        <td>@item.Name</td>
+                        <td>@item.AssetType</td>
+                        <td>@item.CanonicalKey</td>
+                        <td>@NetworkLabel(item.NetworkId)</td>
+                        <td>@(item.Decimals?.ToString() ?? "desconhecido")</td>
+                        <td>@(item.IsActive ? "Sim" : "Não")</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+
+    <h2>Novo ativo</h2>
+    <form @onsubmit="CreateAsync">
+        <label>
+            Tipo
+            <select @bind="assetType">
+                <option value="@AssetType.Fiat">Moeda fiduciária</option>
+                <option value="@AssetType.Native">Nativo</option>
+                <option value="@AssetType.Token">Token</option>
+                <option value="@AssetType.ExchangeAsset">Ativo de exchange</option>
+            </select>
+        </label>
+        <label>
+            Nome
+            <input @bind="name" />
+        </label>
+        <label>
+            Símbolo
+            <input @bind="symbol" />
+        </label>
+        <label>
+            Origem dos metadados
+            <input @bind="metadataSource" />
+        </label>
+        <label>
+            Decimais
+            <input @bind="decimalsText" inputmode="numeric" />
+        </label>
+        <p class="hint">Deixe os decimais em branco quando a escala for desconhecida.</p>
+
+        @if (assetType is AssetType.Native or AssetType.Token)
+        {
+            <label>
+                Rede
+                <select @bind="networkIdText">
+                    <option value="">Selecione</option>
+                    @foreach (var network in networks)
+                    {
+                        <option value="@network.Id">@network.Name (@network.NetworkKey)</option>
+                    }
+                </select>
+            </label>
+        }
+
+        @if (assetType == AssetType.Native)
+        {
+            <label>
+                Identificador nativo
+                <input @bind="nativeAssetIdentifier" placeholder="ETH" />
+            </label>
+        }
+
+        @if (assetType == AssetType.Token)
+        {
+            <label>
+                Endereço de contrato
+                <input @bind="contractAddress" />
+            </label>
+            <label>
+                Mint
+                <input @bind="mintAddress" />
+            </label>
+            <p class="hint">Informe o contrato ou o mint, um dos dois.</p>
+        }
+
+        @if (assetType == AssetType.ExchangeAsset)
+        {
+            <label>
+                Namespace do provedor
+                <input @bind="providerNamespace" />
+            </label>
+            <label>
+                Id do ativo no provedor
+                <input @bind="providerAssetId" />
+            </label>
+        }
+
+        @if (assetType == AssetType.Fiat)
+        {
+            <label>
+                Código da moeda
+                <input @bind="fiatCurrencyCode" placeholder="BRL" />
+            </label>
+        }
+
+        <button type="submit" disabled="@busy">Criar</button>
+    </form>
+</main>
+
+@code {
+    private List<AssetResponse> items = [];
+    private List<NetworkResponse> networks = [];
+    private AssetType assetType = AssetType.Fiat;
+    private string name = string.Empty;
+    private string symbol = string.Empty;
+    private string metadataSource = string.Empty;
+    private string decimalsText = string.Empty;
+    private string networkIdText = string.Empty;
+    private string nativeAssetIdentifier = string.Empty;
+    private string contractAddress = string.Empty;
+    private string mintAddress = string.Empty;
+    private string providerNamespace = string.Empty;
+    private string providerAssetId = string.Empty;
+    private string fiatCurrencyCode = string.Empty;
+    private string? statusMessage;
+    private bool statusOk;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var networksResult = await ListNetworks.HandleAsync(new ListNetworksQuery(), CancellationToken.None);
+            if (!networksResult.IsSuccess)
+            {
+                SetStatus(networksResult.Error!.Message, false);
+                return;
+            }
+
+            networks = networksResult.Value!.ToList();
+
+            var assetsResult = await ListAssets.HandleAsync(new ListAssetsQuery(), CancellationToken.None);
+            if (!assetsResult.IsSuccess)
+            {
+                SetStatus(assetsResult.Error!.Message, false);
+                return;
+            }
+
+            items = assetsResult.Value!.ToList();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        busy = true;
+        try
+        {
+            int? decimals = null;
+            if (!string.IsNullOrWhiteSpace(decimalsText))
+            {
+                if (!int.TryParse(decimalsText.Trim(), out var parsed))
+                {
+                    SetStatus("Decimais deve ser um número inteiro.", false);
+                    return;
+                }
+
+                decimals = parsed;
+            }
+
+            Guid? networkId = null;
+            if (assetType is AssetType.Native or AssetType.Token)
+            {
+                if (!Guid.TryParse(networkIdText, out var parsedNetworkId))
+                {
+                    SetStatus("Selecione a rede.", false);
+                    return;
+                }
+
+                networkId = parsedNetworkId;
+            }
+
+            var result = await CreateAsset.HandleAsync(
+                new CreateAssetCommand(
+                    assetType,
+                    name.Trim(),
+                    symbol.Trim(),
+                    metadataSource.Trim(),
+                    networkId,
+                    BlankToNull(assetType == AssetType.Native ? nativeAssetIdentifier : null),
+                    BlankToNull(assetType == AssetType.Token ? contractAddress : null),
+                    BlankToNull(assetType == AssetType.Token ? mintAddress : null),
+                    BlankToNull(assetType == AssetType.ExchangeAsset ? providerNamespace : null),
+                    BlankToNull(assetType == AssetType.ExchangeAsset ? providerAssetId : null),
+                    BlankToNull(assetType == AssetType.Fiat ? fiatCurrencyCode : null),
+                    decimals),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            ClearForm();
+            SetStatus("Ativo criado.", true);
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string NetworkLabel(Guid? networkId)
+    {
+        if (networkId is null)
+        {
+            return "—";
+        }
+
+        var network = networks.FirstOrDefault(item => item.Id == networkId);
+        return network is null ? networkId.Value.ToString() : network.Name;
+    }
+
+    private void ClearForm()
+    {
+        name = string.Empty;
+        symbol = string.Empty;
+        metadataSource = string.Empty;
+        decimalsText = string.Empty;
+        networkIdText = string.Empty;
+        nativeAssetIdentifier = string.Empty;
+        contractAddress = string.Empty;
+        mintAddress = string.Empty;
+        providerNamespace = string.Empty;
+        providerAssetId = string.Empty;
+        fiatCurrencyCode = string.Empty;
+    }
+
+    private static string? BlankToNull(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private void SetStatus(string message, bool ok)
+    {
+        statusMessage = message;
+        statusOk = ok;
+    }
+}

@@ -1,0 +1,326 @@
+@page "/wallets"
+@inject ListWalletsHandler ListWallets
+@inject CreateWalletHandler CreateWallet
+@inject CreateOwnerProfileHandler CreateOwner
+@inject ListNetworksHandler ListNetworks
+
+<PageTitle>Carteiras</PageTitle>
+
+<main class="catalog">
+    <h1>Carteiras</h1>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+    }
+
+    <h2>Titular</h2>
+    <p class="hint">A carteira exige um titular já cadastrado. Crie um aqui e o identificador entra na listagem.</p>
+    <form @onsubmit="CreateOwnerAsync">
+        <label>
+            Nome
+            <input @bind="ownerName" />
+        </label>
+        <label>
+            País (ISO)
+            <input @bind="countryCode" maxlength="2" />
+        </label>
+        <label>
+            Residência fiscal
+            <input @bind="taxResidence" />
+        </label>
+        <button type="submit" disabled="@busy">Criar titular</button>
+    </form>
+
+    <h2>Listagem</h2>
+    <div class="filters">
+        <label>
+            Identificador do titular
+            <input @bind="ownerIdText" />
+        </label>
+        <button type="button" @onclick="LoadWalletsAsync" disabled="@busy">Listar</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Tipo</th>
+                <th>Provedor</th>
+                <th>Do usuário</th>
+                <th>Ativa</th>
+                <th>Endereços</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (wallets.Count == 0)
+            {
+                <tr>
+                    <td colspan="6">Nenhuma carteira listada.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var wallet in wallets)
+                {
+                    <tr>
+                        <td>@wallet.Name</td>
+                        <td>@wallet.WalletType</td>
+                        <td>@(wallet.ProviderLabel ?? "—")</td>
+                        <td>@(wallet.IsOwnedByUser ? "Sim" : "Não")</td>
+                        <td>@(wallet.IsActive ? "Sim" : "Não")</td>
+                        <td>
+                            @if (wallet.Addresses.Count == 0)
+                            {
+                                <span>—</span>
+                            }
+                            else
+                            {
+                                @foreach (var address in wallet.Addresses)
+                                {
+                                    <div>@address.Address</div>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+
+    <h2>Nova carteira</h2>
+    <form @onsubmit="CreateWalletAsync">
+        <label>
+            Identificador do titular
+            <input @bind="ownerIdText" />
+        </label>
+        <label>
+            Nome
+            <input @bind="walletName" />
+        </label>
+        <label>
+            Tipo
+            <select @bind="walletType">
+                <option value="@WalletType.Hardware">Hardware</option>
+                <option value="@WalletType.Software">Software</option>
+                <option value="@WalletType.Custodial">Custodial</option>
+                <option value="@WalletType.SmartContract">Contrato inteligente</option>
+                <option value="@WalletType.Unknown">Desconhecido</option>
+            </select>
+        </label>
+        <label>
+            Provedor
+            <input @bind="providerLabel" />
+        </label>
+        <label class="check">
+            <input type="checkbox" @bind="walletOwnedByUser" />
+            Pertence ao usuário
+        </label>
+
+        <h2>Endereço inicial</h2>
+        <p class="hint">Opcional. Deixe o endereço em branco para criar a carteira sem endereço.</p>
+        <label>
+            Rede
+            <select @bind="addressNetworkIdText">
+                <option value="">Nenhuma</option>
+                @foreach (var network in networks)
+                {
+                    <option value="@network.Id">@network.Name (@network.NetworkKey)</option>
+                }
+            </select>
+        </label>
+        <label>
+            Endereço público
+            <input @bind="address" />
+        </label>
+        <label>
+            Rótulo
+            <input @bind="addressLabel" />
+        </label>
+        <label class="check">
+            <input type="checkbox" @bind="addressOwnedByUser" />
+            Endereço pertence ao usuário
+        </label>
+        <button type="submit" disabled="@busy">Criar carteira</button>
+    </form>
+</main>
+
+@code {
+    private List<WalletResponse> wallets = [];
+    private List<NetworkResponse> networks = [];
+    private string ownerName = string.Empty;
+    private string countryCode = "BR";
+    private string taxResidence = string.Empty;
+    private string ownerIdText = string.Empty;
+    private string walletName = string.Empty;
+    private WalletType walletType = WalletType.Software;
+    private string providerLabel = string.Empty;
+    private bool walletOwnedByUser = true;
+    private string addressNetworkIdText = string.Empty;
+    private string address = string.Empty;
+    private string addressLabel = string.Empty;
+    private bool addressOwnedByUser = true;
+    private string? statusMessage;
+    private bool statusOk;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await LoadNetworksAsync();
+
+    private async Task LoadNetworksAsync()
+    {
+        try
+        {
+            var result = await ListNetworks.HandleAsync(new ListNetworksQuery(), CancellationToken.None);
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            networks = result.Value!.ToList();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+    }
+
+    private async Task CreateOwnerAsync()
+    {
+        busy = true;
+        try
+        {
+            var result = await CreateOwner.HandleAsync(
+                new CreateOwnerProfileCommand(
+                    ownerName.Trim(),
+                    countryCode.Trim(),
+                    string.IsNullOrWhiteSpace(taxResidence) ? null : taxResidence.Trim()),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            ownerIdText = result.Value!.Id.ToString();
+            ownerName = string.Empty;
+            taxResidence = string.Empty;
+            countryCode = "BR";
+            SetStatus("Titular criado.", true);
+            await LoadWalletsAsync();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task LoadWalletsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ownerIdText))
+        {
+            wallets = [];
+            return;
+        }
+
+        if (!Guid.TryParse(ownerIdText.Trim(), out var ownerId))
+        {
+            SetStatus("Informe um identificador de titular válido.", false);
+            return;
+        }
+
+        try
+        {
+            var result = await ListWallets.HandleAsync(new ListWalletsQuery(ownerId), CancellationToken.None);
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            wallets = result.Value!.ToList();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+    }
+
+    private async Task CreateWalletAsync()
+    {
+        busy = true;
+        try
+        {
+            if (!Guid.TryParse(ownerIdText.Trim(), out var ownerId))
+            {
+                SetStatus("Informe um identificador de titular válido.", false);
+                return;
+            }
+
+            IReadOnlyList<NewWalletAddress>? addresses = null;
+            if (!string.IsNullOrWhiteSpace(address))
+            {
+                if (!Guid.TryParse(addressNetworkIdText, out var networkId))
+                {
+                    SetStatus("Selecione a rede do endereço.", false);
+                    return;
+                }
+
+                addresses =
+                [
+                    new NewWalletAddress(
+                        networkId,
+                        address.Trim(),
+                        string.IsNullOrWhiteSpace(addressLabel) ? null : addressLabel.Trim(),
+                        addressOwnedByUser),
+                ];
+            }
+
+            var result = await CreateWallet.HandleAsync(
+                new CreateWalletCommand(
+                    ownerId,
+                    walletName.Trim(),
+                    walletType,
+                    string.IsNullOrWhiteSpace(providerLabel) ? null : providerLabel.Trim(),
+                    walletOwnedByUser,
+                    addresses),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            walletName = string.Empty;
+            providerLabel = string.Empty;
+            address = string.Empty;
+            addressLabel = string.Empty;
+            addressNetworkIdText = string.Empty;
+            walletType = WalletType.Software;
+            walletOwnedByUser = true;
+            addressOwnedByUser = true;
+            SetStatus("Carteira criada.", true);
+            await LoadWalletsAsync();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void SetStatus(string message, bool ok)
+    {
+        statusMessage = message;
+        statusOk = ok;
+    }
+}
