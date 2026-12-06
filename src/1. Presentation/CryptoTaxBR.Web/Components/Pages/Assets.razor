@@ -51,7 +51,7 @@
     </table>
 
     <h2>Novo ativo</h2>
-    <form @onsubmit="CreateAsync">
+    <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
         <label>
             Tipo
             <select @bind="assetType">

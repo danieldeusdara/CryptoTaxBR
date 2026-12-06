@@ -1,6 +1,8 @@
 using CryptoTaxBR.Application.Features.Assets;
+using CryptoTaxBR.Application.Features.Imports;
 using CryptoTaxBR.Application.Features.Networks;
 using CryptoTaxBR.Application.Features.Owners;
+using CryptoTaxBR.Application.Features.Reporting;
 using CryptoTaxBR.Application.Features.Wallets;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,6 +33,14 @@ public static class ApplicationServiceCollectionExtensions
 
         services.AddScoped<CreateOwnerProfileHandler>();
         services.AddScoped<GetOwnerProfileHandler>();
+        services.AddScoped<ListOwnerProfilesHandler>();
+
+        services.AddScoped<ListMonthlyTaxSummariesHandler>();
+        services.AddScoped<RecalculateMonthlyTaxSummaryHandler>();
+
+        services.AddScoped<UploadCsvHandler>();
+        services.AddScoped<GetImportPreviewHandler>();
+        services.AddScoped<CommitImportHandler>();
 
         return services;
     }

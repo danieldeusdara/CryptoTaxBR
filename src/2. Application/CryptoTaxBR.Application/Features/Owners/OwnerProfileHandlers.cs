@@ -44,6 +44,19 @@ public sealed class CreateOwnerProfileHandler(
     }
 }
 
+public sealed class ListOwnerProfilesHandler(IOwnerProfileRepository owners)
+{
+    public async Task<Result<IReadOnlyList<OwnerProfileResponse>>> HandleAsync(
+        ListOwnerProfilesQuery query,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var items = await owners.ListAsync(cancellationToken);
+        return Result<IReadOnlyList<OwnerProfileResponse>>.Success(
+            items.Select(OwnerProfileMapper.ToResponse).ToList());
+    }
+}
+
 public sealed class GetOwnerProfileHandler(IOwnerProfileRepository owners)
 {
     public async Task<Result<OwnerProfileResponse>> HandleAsync(

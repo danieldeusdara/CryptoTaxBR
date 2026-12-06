@@ -62,6 +62,19 @@ h1:focus {
     margin-top: 0.5rem;
 }
 
+.active-owner-banner {
+    padding: 0.5rem 1.5rem;
+    background: #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 0.9rem;
+}
+
+.active-owner-banner label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 .app-nav a {
     color: #cbd5e1;
     text-decoration: none;
@@ -159,4 +172,45 @@ h1:focus {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+.report-summary .report-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
+.report-summary .report-tabs button {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    cursor: pointer;
+    border-radius: 0.25rem;
+}
+
+.report-summary .report-tabs button.active {
+    background: #0f172a;
+    color: #f8fafc;
+    border-color: #0f172a;
+}
+
+.report-summary table {
+    font-size: 0.85rem;
+}
+
+.report-summary th,
+.report-summary td {
+    white-space: nowrap;
+}
+
+.imports-page .row-invalid td {
+    background: #fef2f2;
+}
+
+.imports-page .import-group-start td {
+    border-top: 2px solid #cbd5e1;
+}
+
+.imports-page .import-group-start:first-child td {
+    border-top: none;
 }

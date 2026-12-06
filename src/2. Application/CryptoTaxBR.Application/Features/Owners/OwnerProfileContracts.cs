@@ -15,3 +15,5 @@ public sealed record CreateOwnerProfileCommand(
     string? TaxResidence);
 
 public sealed record GetOwnerProfileQuery(Guid Id);
+
+public sealed record ListOwnerProfilesQuery;

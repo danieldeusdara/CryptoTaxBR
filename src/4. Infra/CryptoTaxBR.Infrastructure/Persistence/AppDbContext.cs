@@ -1,6 +1,8 @@
 using CryptoTaxBR.Domain.Assets;
 using CryptoTaxBR.Domain.Networks;
 using CryptoTaxBR.Domain.Owners;
+using CryptoTaxBR.Domain.Imports;
+using CryptoTaxBR.Domain.Reporting;
 using CryptoTaxBR.Domain.Wallets;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +19,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Wallet> Wallets => Set<Wallet>();
 
     public DbSet<WalletAddress> WalletAddresses => Set<WalletAddress>();
+
+    public DbSet<MonthlyTaxSummary> MonthlyTaxSummaries => Set<MonthlyTaxSummary>();
+
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+
+    public DbSet<RawSourceRecord> RawSourceRecords => Set<RawSourceRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

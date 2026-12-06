@@ -3,7 +3,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace CryptoTaxBR.IntegrationTests.Web;
 
-public sealed class HomePageTests : IClassFixture<CryptoTaxBRWebApplicationFactory>
+[Collection("IntegrationWeb")]
+public sealed class HomePageTests
 {
     private readonly HttpClient _client;
 

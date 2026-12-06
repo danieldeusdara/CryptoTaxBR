@@ -9,4 +9,6 @@ public interface IOwnerProfileRepository
     Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);
 
     Task AddAsync(OwnerProfile ownerProfile, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<OwnerProfile>> ListAsync(CancellationToken cancellationToken);
 }

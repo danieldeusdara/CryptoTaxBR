@@ -89,6 +89,135 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CryptoTaxBR.Domain.Imports.ImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DuplicateCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FileHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("ImportedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OriginalFileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ParserVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("SummaryJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<int>("WarningCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("ImportBatches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ImportBatches_CountsNonNegative", "\"RowCount\" >= 0 AND \"ImportedCount\" >= 0 AND \"DuplicateCount\" >= 0 AND \"ErrorCount\" >= 0 AND \"WarningCount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Imports.RawSourceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("ImportBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProcessingStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RowNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SourceRecordId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportBatchId", "PayloadHash")
+                        .IsUnique();
+
+                    b.HasIndex("ImportBatchId", "RowNumber");
+
+                    b.ToTable("RawSourceRecords", (string)null);
+                });
+
             modelBuilder.Entity("CryptoTaxBR.Domain.Networks.Network", b =>
                 {
                     b.Property<Guid>("Id")
@@ -169,6 +298,113 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_OwnerProfiles_ReportingCurrency", "\"ReportingCurrency\" = 'BRL'");
 
                             t.HasCheckConstraint("CK_OwnerProfiles_ReportingTimezone", "\"ReportingTimezone\" = 'America/Sao_Paulo'");
+                        });
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Reporting.MonthlyTaxSummary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AccumulatedProfitOrLossExteriorBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal?>("BaseIn2291BlockchainBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal?>("BaseIn2291ExchangeBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<DateTimeOffset?>("CalculatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DarfDocumentId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GcapDocumentId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("ProfitOrLossExteriorBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("ProfitOrLossNationalBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal>("TaxDueExteriorBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("TaxDueNationalBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("TaxRateNational")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("TotalDisposalsExteriorBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("TotalDisposalsNationalBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("TotalFeesExteriorBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("TotalFeesNationalBrl")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<int>("TransactionCountExterior")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TransactionCountNational")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("MonthlyTaxSummaries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MonthlyTaxSummaries_ExteriorNonNegative", "\"TotalDisposalsExteriorBrl\" >= 0 AND \"TransactionCountExterior\" >= 0 AND \"TotalFeesExteriorBrl\" >= 0 AND \"TaxDueExteriorBrl\" >= 0");
+
+                            t.HasCheckConstraint("CK_MonthlyTaxSummaries_In2291NonNegative", "(\"BaseIn2291ExchangeBrl\" IS NULL OR \"BaseIn2291ExchangeBrl\" >= 0) AND (\"BaseIn2291BlockchainBrl\" IS NULL OR \"BaseIn2291BlockchainBrl\" >= 0)");
+
+                            t.HasCheckConstraint("CK_MonthlyTaxSummaries_Month", "\"Month\" >= 1 AND \"Month\" <= 12");
+
+                            t.HasCheckConstraint("CK_MonthlyTaxSummaries_NationalNonNegative", "\"TotalDisposalsNationalBrl\" >= 0 AND \"TransactionCountNational\" >= 0 AND \"TotalFeesNationalBrl\" >= 0 AND \"TaxRateNational\" >= 0 AND \"TaxDueNationalBrl\" >= 0");
+
+                            t.HasCheckConstraint("CK_MonthlyTaxSummaries_Year", "\"Year\" >= 2000 AND \"Year\" <= 9999");
                         });
                 });
 
@@ -261,6 +497,33 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("NetworkId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Imports.ImportBatch", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Owners.OwnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Imports.RawSourceRecord", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Imports.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Reporting.MonthlyTaxSummary", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Owners.OwnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CryptoTaxBR.Domain.Wallets.Wallet", b =>

@@ -1,0 +1,48 @@
+@inject ActiveOwnerState ActiveOwner
+
+@if (_ready)
+{
+    <div class="active-owner-banner" role="status">
+        @if (ActiveOwner.OwnerId is null)
+        {
+            <span>
+                Nenhum titular ativo.
+                <a href="/wallets">Cadastre um titular em Carteiras</a>.
+            </span>
+        }
+        else if (ActiveOwner.Owners.Count <= 1)
+        {
+            <span>Titular ativo: <strong>@ActiveOwner.DisplayName</strong></span>
+        }
+        else
+        {
+            <label>
+                Titular ativo
+                <select value="@ActiveOwner.OwnerId" @onchange="OnOwnerChanged">
+                    @foreach (var owner in ActiveOwner.Owners)
+                    {
+                        <option value="@owner.Id">@owner.DisplayName</option>
+                    }
+                </select>
+            </label>
+        }
+    </div>
+}
+
+@code {
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+        _ready = true;
+    }
+
+    private async Task OnOwnerChanged(ChangeEventArgs args)
+    {
+        if (Guid.TryParse(args.Value?.ToString(), out var ownerId))
+        {
+            await ActiveOwner.ChangeActiveAsync(ownerId);
+        }
+    }
+}

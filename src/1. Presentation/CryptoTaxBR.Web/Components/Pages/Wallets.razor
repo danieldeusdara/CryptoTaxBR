@@ -3,6 +3,7 @@
 @inject CreateWalletHandler CreateWallet
 @inject CreateOwnerProfileHandler CreateOwner
 @inject ListNetworksHandler ListNetworks
+@inject ActiveOwnerState ActiveOwner
 
 <PageTitle>Carteiras</PageTitle>
 
@@ -15,8 +16,8 @@
     }
 
     <h2>Titular</h2>
-    <p class="hint">A carteira exige um titular já cadastrado. Crie um aqui e o identificador entra na listagem.</p>
-    <form @onsubmit="CreateOwnerAsync">
+    <p class="hint">Crie seu titular uma vez. Ele fica ativo automaticamente nas outras telas (barra no topo).</p>
+    <form @onsubmit="CreateOwnerAsync" @onsubmit:preventDefault>
         <label>
             Nome
             <input @bind="ownerName" />
@@ -33,13 +34,9 @@
     </form>
 
     <h2>Listagem</h2>
-    <div class="filters">
-        <label>
-            Identificador do titular
-            <input @bind="ownerIdText" />
-        </label>
-        <button type="button" @onclick="LoadWalletsAsync" disabled="@busy">Listar</button>
-    </div>
+    <button type="button" @onclick="LoadWalletsAsync" disabled="@busy || ActiveOwner.OwnerId is null">
+        Atualizar carteiras
+    </button>
 
     <table>
         <thead>
@@ -89,11 +86,7 @@
     </table>
 
     <h2>Nova carteira</h2>
-    <form @onsubmit="CreateWalletAsync">
-        <label>
-            Identificador do titular
-            <input @bind="ownerIdText" />
-        </label>
+    <form @onsubmit="CreateWalletAsync" @onsubmit:preventDefault>
         <label>
             Nome
             <input @bind="walletName" />
@@ -151,7 +144,6 @@
     private string ownerName = string.Empty;
     private string countryCode = "BR";
     private string taxResidence = string.Empty;
-    private string ownerIdText = string.Empty;
     private string walletName = string.Empty;
     private WalletType walletType = WalletType.Software;
     private string providerLabel = string.Empty;
@@ -164,7 +156,12 @@
     private bool statusOk;
     private bool busy;
 
-    protected override async Task OnInitializedAsync() => await LoadNetworksAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+        await LoadNetworksAsync();
+        await LoadWalletsAsync();
+    }
 
     private async Task LoadNetworksAsync()
     {
@@ -203,7 +200,7 @@
                 return;
             }
 
-            ownerIdText = result.Value!.Id.ToString();
+            await ActiveOwner.SetActiveAsync(result.Value!);
             ownerName = string.Empty;
             taxResidence = string.Empty;
             countryCode = "BR";
@@ -222,15 +219,9 @@
 
     private async Task LoadWalletsAsync()
     {
-        if (string.IsNullOrWhiteSpace(ownerIdText))
+        if (ActiveOwner.OwnerId is not Guid ownerId)
         {
             wallets = [];
-            return;
-        }
-
-        if (!Guid.TryParse(ownerIdText.Trim(), out var ownerId))
-        {
-            SetStatus("Informe um identificador de titular válido.", false);
             return;
         }
 
@@ -256,9 +247,9 @@
         busy = true;
         try
         {
-            if (!Guid.TryParse(ownerIdText.Trim(), out var ownerId))
+            if (ActiveOwner.OwnerId is not Guid ownerId)
             {
-                SetStatus("Informe um identificador de titular válido.", false);
+                SetStatus("Cadastre um titular antes de criar a carteira.", false);
                 return;
             }
 

@@ -1,0 +1,325 @@
+@page "/imports"
+@using Microsoft.AspNetCore.Components.Forms
+@using CryptoTaxBR.Application.Abstractions.Imports
+@inject UploadCsvHandler UploadCsv
+@inject GetImportPreviewHandler GetPreview
+@inject CommitImportHandler CommitImport
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>Importações</PageTitle>
+
+<main class="catalog imports-page">
+    <h1>Importar CSV da exchange</h1>
+    <p class="hint">Envie Trade History ou Transaction History (CSV) da Binance, revise a pré-visualização e confirme.</p>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+    }
+
+    <section class="filters">
+        <label>
+            Exchange
+            <select @bind="sourceKey">
+                <option value="@ImportSourceKeys.BinanceSpotTrades">Binance — Trade / Transaction History</option>
+            </select>
+        </label>
+        <label>
+            Arquivo CSV
+            <InputFile OnChange="OnFileSelected" accept=".csv,text/csv" />
+        </label>
+        @if (selectedFile is not null)
+        {
+            <p class="hint">Selecionado: <strong>@selectedFile.Name</strong> (@FormatFileSize(selectedFile.Size))</p>
+        }
+        @if (ActiveOwner.OwnerId is null)
+        {
+            <p class="error">
+                O envio só é liberado com um titular ativo.
+                <a href="/wallets">Cadastre em Carteiras</a> (a barra no topo deve mostrar o nome).
+            </p>
+        }
+        <button type="button" @onclick="UploadAsync" disabled="@(!CanUpload)">
+            Enviar e pré-visualizar
+        </button>
+    </section>
+
+    @if (preview is not null)
+    {
+        <section>
+            <h2>Pré-visualização</h2>
+            <p class="hint">
+                Lote @preview.BatchId — @preview.RowCount linha(s), @preview.ErrorCount com erro, @preview.WarningCount aviso(s).
+                Status: @FormatBatchStatus(preview.Status)
+            </p>
+
+            @if (preview.Layout == ImportCsvLayouts.TransactionHistory)
+            {
+                <table class="import-preview-transactions">
+                    <thead>
+                        <tr>
+                            <th>Linha</th>
+                            <th>Tempo (UTC)</th>
+                            <th>Conta</th>
+                            <th>Operação</th>
+                            <th>Moeda</th>
+                            <th>Alterar</th>
+                            <th>Observação</th>
+                            <th>Validação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            long? previousGroup = null;
+                        }
+                        @foreach (var line in preview.Lines)
+                        {
+                            var groupStart = line.PreviewGroupKey is not null && line.PreviewGroupKey != previousGroup;
+                            previousGroup = line.PreviewGroupKey;
+                            <tr class="@GetTransactionRowClass(line, groupStart)">
+                                <td>@line.RowNumber</td>
+                                <td>@(line.OccurredAtUtc?.ToString("dd/MM/yyyy HH:mm:ss") ?? "—")</td>
+                                <td>@(line.Account ?? "—")</td>
+                                <td>@(line.Operation ?? "—")</td>
+                                <td>@(line.Coin ?? "—")</td>
+                                <td>@FormatSignedDecimal(line.Change)</td>
+                                <td>@(string.IsNullOrWhiteSpace(line.Remark) ? "—" : line.Remark)</td>
+                                <td>
+                                    @if (line.IsValid)
+                                    {
+                                        <span>OK</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@string.Join("; ", line.Errors)</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Linha</th>
+                            <th>Data (UTC)</th>
+                            <th>Par</th>
+                            <th>Lado</th>
+                            <th>Preço</th>
+                            <th>Executado</th>
+                            <th>Valor</th>
+                            <th>Taxa</th>
+                            <th>Validação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in preview.Lines)
+                        {
+                            <tr class="@(line.IsValid ? null : "row-invalid")">
+                                <td>@line.RowNumber</td>
+                                <td>@(line.OccurredAtUtc?.ToString("dd/MM/yyyy HH:mm:ss") ?? "—")</td>
+                                <td>@(line.Pair ?? "—")</td>
+                                <td>@(line.Side ?? "—")</td>
+                                <td>@FormatDecimal(line.Price)</td>
+                                <td>@FormatQuantity(line.ExecutedQuantity, line.ExecutedAsset)</td>
+                                <td>@FormatQuantity(line.QuoteAmount, line.QuoteAsset)</td>
+                                <td>@FormatQuantity(line.FeeQuantity, line.FeeAsset)</td>
+                                <td>
+                                    @if (line.IsValid)
+                                    {
+                                        <span>OK</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@string.Join("; ", line.Errors)</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <button type="button"
+                    @onclick="CommitAsync"
+                    disabled="@busy || preview.Status != ImportBatchStatus.Preview">
+                Confirmar importação
+            </button>
+        </section>
+    }
+</main>
+
+@code {
+    private const long MaxUploadBytes = 10 * 1024 * 1024;
+
+    private string sourceKey = ImportSourceKeys.BinanceSpotTrades;
+    private IBrowserFile? selectedFile;
+    private ImportPreviewResponse? preview;
+    private string? statusMessage;
+    private bool statusOk;
+    private bool busy;
+
+    private bool CanUpload => !busy && selectedFile is not null && ActiveOwner.OwnerId is not null;
+
+    private void OnFileSelected(InputFileChangeEventArgs args)
+    {
+        selectedFile = args.FileCount > 0 ? args.File : null;
+        statusMessage = null;
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync() =>
+        await ActiveOwner.EnsureInitializedAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ActiveOwner.EnsureInitializedAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task UploadAsync()
+    {
+        busy = true;
+        try
+        {
+            if (ActiveOwner.OwnerId is not Guid ownerId)
+            {
+                SetStatus("Cadastre um titular em Carteiras antes de importar.", false);
+                return;
+            }
+
+            if (selectedFile is null)
+            {
+                SetStatus("Selecione um arquivo CSV.", false);
+                return;
+            }
+
+            if (selectedFile.Size > MaxUploadBytes)
+            {
+                SetStatus("Arquivo muito grande (máximo 10 MB).", false);
+                return;
+            }
+
+            await using var stream = selectedFile.OpenReadStream(MaxUploadBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+
+            var result = await UploadCsv.HandleAsync(
+                new UploadCsvCommand(ownerId, sourceKey, selectedFile.Name, memory.ToArray()),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            preview = result.Value;
+            SetStatus("Pré-visualização gerada. Revise as linhas antes de confirmar.", true);
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CommitAsync()
+    {
+        if (preview is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            if (ActiveOwner.OwnerId is not Guid ownerId)
+            {
+                SetStatus("Cadastre um titular em Carteiras antes de importar.", false);
+                return;
+            }
+
+            var result = await CommitImport.HandleAsync(
+                new CommitImportCommand(preview.BatchId, ownerId),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            var commit = result.Value!;
+            SetStatus(
+                $"Importação confirmada. Importados: {commit.ImportedCount}, duplicados: {commit.DuplicateCount}, erros: {commit.ErrorCount}.",
+                true);
+
+            var refresh = await GetPreview.HandleAsync(
+                new GetImportPreviewQuery(preview.BatchId, ownerId),
+                CancellationToken.None);
+            if (refresh.IsSuccess)
+            {
+                preview = refresh.Value;
+            }
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string FormatBatchStatus(ImportBatchStatus status) => status switch
+    {
+        ImportBatchStatus.Created => "Criado",
+        ImportBatchStatus.Parsing => "Processando",
+        ImportBatchStatus.Preview => "Pré-visualização",
+        ImportBatchStatus.Committed => "Confirmado",
+        ImportBatchStatus.Failed => "Falhou",
+        _ => status.ToString(),
+    };
+
+    private static string FormatDecimal(decimal? value) =>
+        value?.ToString("N8", PtBr) ?? "—";
+
+    private static string FormatSignedDecimal(decimal? value) =>
+        value?.ToString("N8", PtBr) ?? "—";
+
+    private static string? GetTransactionRowClass(ImportPreviewLineResponse line, bool groupStart)
+    {
+        if (!line.IsValid)
+        {
+            return groupStart ? "row-invalid import-group-start" : "row-invalid";
+        }
+
+        return groupStart ? "import-group-start" : null;
+    }
+
+    private static string FormatQuantity(decimal? quantity, string? asset) =>
+        quantity is null ? "—" : $"{quantity.Value.ToString("N8", PtBr)} {asset}".Trim();
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
+    private static string FormatFileSize(long bytes) =>
+        bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024.0:F1} KB" : $"{bytes / (1024.0 * 1024):F1} MB";
+
+    private void SetStatus(string message, bool ok)
+    {
+        statusMessage = message;
+        statusOk = ok;
+    }
+}

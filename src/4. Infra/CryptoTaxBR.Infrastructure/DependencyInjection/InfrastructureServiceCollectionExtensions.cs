@@ -1,4 +1,6 @@
+using CryptoTaxBR.Application.Abstractions.Imports;
 using CryptoTaxBR.Application.Abstractions.Persistence;
+using CryptoTaxBR.Infrastructure.Importers;
 using CryptoTaxBR.Infrastructure.Persistence;
 using CryptoTaxBR.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +26,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IAssetRepository, AssetRepository>();
         services.AddScoped<IWalletRepository, WalletRepository>();
         services.AddScoped<IOwnerProfileRepository, OwnerProfileRepository>();
+        services.AddScoped<IMonthlyTaxSummaryRepository, MonthlyTaxSummaryRepository>();
+        services.AddScoped<IImportBatchRepository, ImportBatchRepository>();
+        services.AddScoped<IRawSourceRecordRepository, RawSourceRecordRepository>();
+        services.AddScoped<IExchangeCsvImporter, BinanceSpotTradeImporter>();
+        services.AddScoped<IExchangeCsvImporterResolver, ExchangeCsvImporterResolver>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;

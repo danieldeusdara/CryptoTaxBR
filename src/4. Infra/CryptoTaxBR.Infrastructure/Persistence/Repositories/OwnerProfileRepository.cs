@@ -14,4 +14,15 @@ public sealed class OwnerProfileRepository(AppDbContext dbContext) : IOwnerProfi
 
     public Task AddAsync(OwnerProfile ownerProfile, CancellationToken cancellationToken) =>
         dbContext.OwnerProfiles.AddAsync(ownerProfile, cancellationToken).AsTask();
+
+    public async Task<IReadOnlyList<OwnerProfile>> ListAsync(CancellationToken cancellationToken)
+    {
+        var items = await dbContext.OwnerProfiles
+            .AsNoTracking()
+            .OrderBy(owner => owner.DisplayName)
+            .ThenBy(owner => owner.Id)
+            .ToListAsync(cancellationToken);
+
+        return items;
+    }
 }

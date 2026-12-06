@@ -2,6 +2,7 @@ using CryptoTaxBR.Application.DependencyInjection;
 using CryptoTaxBR.Infrastructure.DependencyInjection;
 using CryptoTaxBR.Infrastructure.Persistence;
 using CryptoTaxBR.Web.Components;
+using CryptoTaxBR.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,8 @@ builder.Services.AddHealthChecks()
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddScoped<ActiveOwnerState>();
 
 var app = builder.Build();
 

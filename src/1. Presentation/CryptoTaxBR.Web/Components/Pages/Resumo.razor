@@ -1,0 +1,263 @@
+@page "/resumo"
+@inject ListMonthlyTaxSummariesHandler ListSummaries
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>Resumo mensal</PageTitle>
+
+<main class="catalog report-summary">
+    <h1>Resumo mensal fiscal</h1>
+    <p class="hint">Visualização inspirada em relatórios mensais de alienação. Cálculo real ainda não disponível.</p>
+
+    <div class="filters">
+        <button type="button" @onclick="LoadAsync" disabled="@busy || ActiveOwner.OwnerId is null">
+            Carregar períodos
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+    }
+
+    <div class="report-tabs" role="tablist">
+        <button type="button"
+                class="@(activeTab == ReportTab.National ? "active" : null)"
+                @onclick="() => activeTab = ReportTab.National">
+            Nacional
+        </button>
+        <button type="button"
+                class="@(activeTab == ReportTab.Exterior ? "active" : null)"
+                @onclick="() => activeTab = ReportTab.Exterior">
+            Exterior
+        </button>
+    </div>
+
+  @if (activeTab == ReportTab.National)
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Período</th>
+                    <th>Status</th>
+                    <th>Data</th>
+                    <th>GCAP</th>
+                    <th>DARF</th>
+                    <th>Vlr total alienações</th>
+                    <th>Nº transações</th>
+                    <th>Fee</th>
+                    <th>Lucro/prejuízo</th>
+                    <th>%</th>
+                    <th>IR</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Rows)
+                {
+                    <tr>
+                        <td>@FormatPeriod(row)</td>
+                        <td>@FormatStatus(row.Status)</td>
+                        <td>@FormatDate(row.CalculatedAt)</td>
+                        <td>@(row.GcapDocumentId ?? "—")</td>
+                        <td>@(row.DarfDocumentId ?? "—")</td>
+                        <td>@FormatMoney(row.TotalDisposalsNationalBrl)</td>
+                        <td>@row.TransactionCountNational</td>
+                        <td>@FormatMoney(row.TotalFeesNationalBrl)</td>
+                        <td>@FormatMoney(row.ProfitOrLossNationalBrl)</td>
+                        <td>@FormatRate(row.TaxRateNational)</td>
+                        <td>@FormatMoney(row.TaxDueNationalBrl)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Período</th>
+                    <th>Status</th>
+                    <th>Data</th>
+                    <th>GCAP</th>
+                    <th>DARF</th>
+                    <th>Vlr total alienações</th>
+                    <th>Nº transações</th>
+                    <th>Fee</th>
+                    <th>Lucro/prejuízo</th>
+                    <th>Lucro/prej. acumulado</th>
+                    <th>IR</th>
+                    <th>Vlr Base IN2291 Exchange (R$)</th>
+                    <th>Vlr Base IN2291 Blockchain (R$)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Rows)
+                {
+                    <tr>
+                        <td>@FormatPeriod(row)</td>
+                        <td>@FormatStatus(row.Status)</td>
+                        <td>@FormatDate(row.CalculatedAt)</td>
+                        <td>@(row.GcapDocumentId ?? "—")</td>
+                        <td>@(row.DarfDocumentId ?? "—")</td>
+                        <td>@FormatMoney(row.TotalDisposalsExteriorBrl)</td>
+                        <td>@row.TransactionCountExterior</td>
+                        <td>@FormatMoney(row.TotalFeesExteriorBrl)</td>
+                        <td>@FormatMoney(row.ProfitOrLossExteriorBrl)</td>
+                        <td>@FormatMoney(row.AccumulatedProfitOrLossExteriorBrl)</td>
+                        <td>@FormatMoney(row.TaxDueExteriorBrl)</td>
+                        <td>@FormatBrl(row.BaseIn2291ExchangeBrl)</td>
+                        <td>@FormatBrl(row.BaseIn2291BlockchainBrl)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</main>
+
+@code {
+    private enum ReportTab
+    {
+        National,
+        Exterior,
+    }
+
+    private List<MonthlyTaxSummaryResponse> persisted = [];
+    private ReportTab activeTab = ReportTab.National;
+    private string? statusMessage;
+    private bool statusOk;
+    private bool busy;
+
+    private IReadOnlyList<MonthlyTaxSummaryResponse> Rows =>
+        persisted.Count > 0 ? persisted : GetPreviewRows();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        busy = true;
+        try
+        {
+            if (ActiveOwner.OwnerId is not Guid ownerId)
+            {
+                persisted = [];
+                statusMessage = "Cadastre um titular em Carteiras para carregar resumos salvos.";
+                statusOk = false;
+                return;
+            }
+
+            var result = await ListSummaries.HandleAsync(
+                new ListMonthlyTaxSummariesQuery(ownerId),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            persisted = result.Value!.ToList();
+            statusMessage = persisted.Count == 0
+                ? "Nenhum resumo salvo para este titular. Exibindo linhas de exemplo até o cálculo existir."
+                : null;
+            statusOk = true;
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static List<MonthlyTaxSummaryResponse> GetPreviewRows() =>
+    [
+        new(
+            Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            Guid.Empty,
+            2026,
+            1,
+            MonthlyTaxSummaryStatus.NotCalculated,
+            0m,
+            0,
+            0m,
+            0m,
+            0m,
+            0m,
+            0m,
+            0,
+            0m,
+            0m,
+            0m,
+            0m,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null),
+        new(
+            Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+            Guid.Empty,
+            2025,
+            12,
+            MonthlyTaxSummaryStatus.Calculated,
+            12500.50m,
+            8,
+            120.30m,
+            450.75m,
+            15m,
+            67.61m,
+            8200m,
+            3,
+            45m,
+            -200m,
+            -150m,
+            0m,
+            500m,
+            300m,
+            "GCAP-2025-12",
+            "DARF-2025-12",
+            new DateTimeOffset(2026, 1, 10, 9, 0, 0, TimeSpan.FromHours(-3)),
+            null),
+    ];
+
+    private static string FormatPeriod(MonthlyTaxSummaryResponse row) =>
+        $"{row.Month:00}/{row.Year}";
+
+    private static string FormatStatus(MonthlyTaxSummaryStatus status) => status switch
+    {
+        MonthlyTaxSummaryStatus.NotCalculated => "Não calculado",
+        MonthlyTaxSummaryStatus.Calculating => "Calculando",
+        MonthlyTaxSummaryStatus.Calculated => "Calculado",
+        MonthlyTaxSummaryStatus.Delivered => "Entregue",
+        MonthlyTaxSummaryStatus.Sent => "Enviado",
+        _ => status.ToString(),
+    };
+
+    private static string FormatDate(DateTimeOffset? value) =>
+        value?.ToString("dd/MM/yyyy") ?? "—";
+
+    private static string FormatMoney(decimal value) =>
+        value.ToString("N2", PtBr);
+
+    private static string FormatBrl(decimal? value) =>
+        (value ?? 0m).ToString("C2", PtBr);
+
+    private static string FormatRate(decimal value) =>
+        value.ToString("N2", PtBr) + "%";
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
+    private void SetStatus(string message, bool ok)
+    {
+        statusMessage = message;
+        statusOk = ok;
+    }
+}
