@@ -3,6 +3,7 @@ using CryptoTaxBR.Domain.Networks;
 using CryptoTaxBR.Domain.Owners;
 using CryptoTaxBR.Domain.Imports;
 using CryptoTaxBR.Domain.Reporting;
+using CryptoTaxBR.Domain.Transactions;
 using CryptoTaxBR.Domain.Wallets;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
 
     public DbSet<RawSourceRecord> RawSourceRecords => Set<RawSourceRecord>();
+
+    public DbSet<Transaction> Transactions => Set<Transaction>();
+
+    public DbSet<TransactionLeg> TransactionLegs => Set<TransactionLeg>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

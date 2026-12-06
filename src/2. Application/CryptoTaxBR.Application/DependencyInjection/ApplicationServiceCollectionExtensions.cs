@@ -41,6 +41,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<UploadCsvHandler>();
         services.AddScoped<GetImportPreviewHandler>();
         services.AddScoped<CommitImportHandler>();
+        services.AddScoped<CommitImportAndNormalizeHandler>();
 
         return services;
     }

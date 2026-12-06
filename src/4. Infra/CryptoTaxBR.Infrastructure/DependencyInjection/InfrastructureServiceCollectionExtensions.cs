@@ -29,6 +29,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IMonthlyTaxSummaryRepository, MonthlyTaxSummaryRepository>();
         services.AddScoped<IImportBatchRepository, ImportBatchRepository>();
         services.AddScoped<IRawSourceRecordRepository, RawSourceRecordRepository>();
+        services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<IExchangeCsvImporter, BinanceSpotTradeImporter>();
         services.AddScoped<IExchangeCsvImporterResolver, ExchangeCsvImporterResolver>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

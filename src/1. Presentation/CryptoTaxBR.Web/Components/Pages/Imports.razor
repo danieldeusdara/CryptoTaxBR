@@ -4,6 +4,7 @@
 @inject UploadCsvHandler UploadCsv
 @inject GetImportPreviewHandler GetPreview
 @inject CommitImportHandler CommitImport
+@inject CommitImportAndNormalizeHandler CommitImportAndNormalize
 @inject ActiveOwnerState ActiveOwner
 
 <PageTitle>Importações</PageTitle>
@@ -143,11 +144,22 @@
                 </table>
             }
 
-            <button type="button"
-                    @onclick="CommitAsync"
-                    disabled="@busy || preview.Status != ImportBatchStatus.Preview">
-                Confirmar importação
-            </button>
+            <div class="import-actions">
+                @if (preview.Layout == ImportCsvLayouts.TransactionHistory)
+                {
+                    <button type="button"
+                            class="primary"
+                            @onclick="CommitAndNormalizeAsync"
+                            disabled="@(busy || preview.Status != ImportBatchStatus.Preview)">
+                        Confirmar e normalizar
+                    </button>
+                }
+                <button type="button"
+                        @onclick="CommitAsync"
+                        disabled="@(busy || preview.Status != ImportBatchStatus.Preview || preview.Layout == ImportCsvLayouts.TransactionHistory)">
+                    Confirmar importação (somente brutos)
+                </button>
+            </div>
         </section>
     }
 </main>
@@ -264,13 +276,7 @@
                 $"Importação confirmada. Importados: {commit.ImportedCount}, duplicados: {commit.DuplicateCount}, erros: {commit.ErrorCount}.",
                 true);
 
-            var refresh = await GetPreview.HandleAsync(
-                new GetImportPreviewQuery(preview.BatchId, ownerId),
-                CancellationToken.None);
-            if (refresh.IsSuccess)
-            {
-                preview = refresh.Value;
-            }
+            await RefreshPreviewAsync(ownerId);
         }
         catch (Exception exception)
         {
@@ -279,6 +285,66 @@
         finally
         {
             busy = false;
+        }
+    }
+
+    private async Task CommitAndNormalizeAsync()
+    {
+        if (preview is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            if (ActiveOwner.OwnerId is not Guid ownerId)
+            {
+                SetStatus("Cadastre um titular em Carteiras antes de importar.", false);
+                return;
+            }
+
+            var result = await CommitImportAndNormalize.HandleAsync(
+                new CommitImportAndNormalizeCommand(preview.BatchId, ownerId),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            var commit = result.Value!;
+            SetStatus(
+                $"Normalização concluída. Brutos importados: {commit.ImportedRawCount}, duplicados: {commit.DuplicateCount}, " +
+                $"transações criadas: {commit.TransactionsCreated}.",
+                true);
+
+            await RefreshPreviewAsync(ownerId);
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RefreshPreviewAsync(Guid ownerId)
+    {
+        if (preview is null)
+        {
+            return;
+        }
+
+        var refresh = await GetPreview.HandleAsync(
+            new GetImportPreviewQuery(preview.BatchId, ownerId),
+            CancellationToken.None);
+        if (refresh.IsSuccess)
+        {
+            preview = refresh.Value;
         }
     }
 

@@ -34,7 +34,7 @@
     </form>
 
     <h2>Listagem</h2>
-    <button type="button" @onclick="LoadWalletsAsync" disabled="@busy || ActiveOwner.OwnerId is null">
+    <button type="button" @onclick="LoadWalletsAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
         Atualizar carteiras
     </button>
 

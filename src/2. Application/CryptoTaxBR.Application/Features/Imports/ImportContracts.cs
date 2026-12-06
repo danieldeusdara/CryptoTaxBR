@@ -61,3 +61,13 @@ public sealed record CommitImportResponse(
     int ImportedCount,
     int DuplicateCount,
     int ErrorCount);
+
+public sealed record CommitImportAndNormalizeCommand(Guid BatchId, Guid OwnerId);
+
+public sealed record CommitImportAndNormalizeResponse(
+    Guid BatchId,
+    ImportBatchStatus Status,
+    int ImportedRawCount,
+    int DuplicateCount,
+    int RawErrorCount,
+    int TransactionsCreated);

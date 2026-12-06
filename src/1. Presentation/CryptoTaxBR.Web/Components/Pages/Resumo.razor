@@ -9,7 +9,7 @@
     <p class="hint">Visualização inspirada em relatórios mensais de alienação. Cálculo real ainda não disponível.</p>
 
     <div class="filters">
-        <button type="button" @onclick="LoadAsync" disabled="@busy || ActiveOwner.OwnerId is null">
+        <button type="button" @onclick="LoadAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Carregar períodos
         </button>
     </div>
