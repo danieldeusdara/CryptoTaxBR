@@ -2,6 +2,7 @@ using CryptoTaxBR.Application.Features.Assets;
 using CryptoTaxBR.Application.Features.Imports;
 using CryptoTaxBR.Application.Features.Networks;
 using CryptoTaxBR.Application.Features.Owners;
+using CryptoTaxBR.Application.Features.Reconciliation;
 using CryptoTaxBR.Application.Features.Reporting;
 using CryptoTaxBR.Application.Features.Wallets;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetImportPreviewHandler>();
         services.AddScoped<CommitImportHandler>();
         services.AddScoped<CommitImportAndNormalizeHandler>();
+
+        services.AddScoped<ReconcileOwnTransfersHandler>();
+        services.AddScoped<ListTransactionsHandler>();
 
         return services;
     }

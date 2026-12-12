@@ -1,0 +1,175 @@
+using CryptoTaxBR.Application.Abstractions.Persistence;
+using CryptoTaxBR.Application.Common;
+using CryptoTaxBR.Domain.Reconciliation;
+using CryptoTaxBR.Domain.Transactions;
+
+namespace CryptoTaxBR.Application.Features.Reconciliation;
+
+internal static class TransactionMapper
+{
+    public static TransactionSummaryResponse ToSummary(
+        Transaction transaction,
+        IReadOnlyDictionary<Guid, string> assetSymbols) =>
+        new(
+            transaction.Id,
+            transaction.OccurredAt,
+            transaction.TransactionType.ToString(),
+            transaction.Status.ToString(),
+            transaction.TaxClassification,
+            transaction.AccountingClassification,
+            transaction.IsOwnTransfer,
+            transaction.Legs
+                .Select(leg => new TransactionLegResponse(
+                    leg.Id,
+                    leg.AssetId,
+                    ResolveSymbol(leg.AssetId, assetSymbols),
+                    leg.Direction.ToString(),
+                    leg.Quantity))
+                .ToList(),
+            transaction.Description);
+
+    private static string ResolveSymbol(Guid assetId, IReadOnlyDictionary<Guid, string> assetSymbols) =>
+        assetSymbols.TryGetValue(assetId, out var symbol) ? symbol : "desconhecido";
+}
+
+public sealed class ReconcileOwnTransfersHandler(
+    ITransactionRepository transactions,
+    ITransferMatchRepository transferMatches,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+{
+    public Task<Result<ReconcileOwnTransfersResponse>> HandleAsync(
+        ReconcileOwnTransfersCommand command,
+        CancellationToken cancellationToken) =>
+        Result<ReconcileOwnTransfersResponse>.CatchDomainAsync(() => ReconcileAsync(command, cancellationToken));
+
+    private async Task<Result<ReconcileOwnTransfersResponse>> ReconcileAsync(
+        ReconcileOwnTransfersCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (command.QuantityTolerancePercent < 0m)
+        {
+            return Result<ReconcileOwnTransfersResponse>.Failure(
+                "ToleranceInvalid",
+                "Quantity tolerance percent cannot be negative.");
+        }
+
+        if (command.TimeWindowHours <= 0)
+        {
+            return Result<ReconcileOwnTransfersResponse>.Failure(
+                "TimeWindowInvalid",
+                "Time window hours must be greater than zero.");
+        }
+
+        var candidates = await transactions.ListOwnTransferLegCandidatesAsync(command.OwnerId, cancellationToken);
+        var acceptedMatches = await transferMatches.ListAcceptedByOwnerAsync(command.OwnerId, cancellationToken);
+        var blockedTransactionIds = BuildBlockedTransactionIds(acceptedMatches);
+
+        var outgoingLegs = candidates
+            .Where(leg =>
+                leg.Direction == LegDirection.Out
+                && leg.TransactionType == TransactionType.Withdrawal
+                && !blockedTransactionIds.Contains(leg.TransactionId))
+            .ToList();
+
+        var incomingLegs = candidates
+            .Where(leg =>
+                leg.Direction == LegDirection.In
+                && leg.TransactionType == TransactionType.Deposit
+                && !blockedTransactionIds.Contains(leg.TransactionId))
+            .ToList();
+
+        var pairs = OwnTransferMatcher.FindPairs(
+            outgoingLegs,
+            incomingLegs,
+            command.QuantityTolerancePercent,
+            TimeSpan.FromHours(command.TimeWindowHours));
+
+        if (pairs.Count == 0)
+        {
+            return Result<ReconcileOwnTransfersResponse>.Success(
+                new ReconcileOwnTransfersResponse(
+                    MatchesCreated: 0,
+                    outgoingLegs.Count,
+                    incomingLegs.Count,
+                    outgoingLegs.Count,
+                    incomingLegs.Count));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var createdMatches = pairs
+            .Select(pair => OwnTransferMatcher.CreateAcceptedMatch(command.OwnerId, pair, now))
+            .ToList();
+
+        var affectedTransactionIds = createdMatches
+            .SelectMany(match => new[] { match.OutgoingTransactionId, match.IncomingTransactionId })
+            .Distinct()
+            .ToList();
+
+        var affectedTransactions = await transactions.GetByIdsAsync(
+            command.OwnerId,
+            affectedTransactionIds,
+            cancellationToken);
+
+        var transactionById = affectedTransactions.ToDictionary(transaction => transaction.Id);
+        foreach (var pair in pairs)
+        {
+            if (transactionById.TryGetValue(pair.Outgoing.TransactionId, out var outgoingTransaction))
+            {
+                outgoingTransaction.MarkAsOwnTransferReconciled(pair.ConfidenceScore);
+            }
+
+            if (transactionById.TryGetValue(pair.Incoming.TransactionId, out var incomingTransaction))
+            {
+                incomingTransaction.MarkAsOwnTransferReconciled(pair.ConfidenceScore);
+            }
+        }
+
+        await transferMatches.AddRangeAsync(createdMatches, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var matchedOutgoing = pairs.Select(pair => pair.Outgoing.LegId).ToHashSet();
+        var matchedIncoming = pairs.Select(pair => pair.Incoming.LegId).ToHashSet();
+
+        return Result<ReconcileOwnTransfersResponse>.Success(
+            new ReconcileOwnTransfersResponse(
+                createdMatches.Count,
+                outgoingLegs.Count,
+                incomingLegs.Count,
+                outgoingLegs.Count - matchedOutgoing.Count,
+                incomingLegs.Count - matchedIncoming.Count));
+    }
+
+    private static HashSet<Guid> BuildBlockedTransactionIds(IReadOnlyList<TransferMatch> acceptedMatches)
+    {
+        var blocked = new HashSet<Guid>();
+        foreach (var match in acceptedMatches)
+        {
+            blocked.Add(match.OutgoingTransactionId);
+            blocked.Add(match.IncomingTransactionId);
+        }
+
+        return blocked;
+    }
+}
+
+public sealed class ListTransactionsHandler(
+    ITransactionRepository transactions,
+    IAssetRepository assets)
+{
+    public async Task<Result<IReadOnlyList<TransactionSummaryResponse>>> HandleAsync(
+        ListTransactionsQuery query,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var items = await transactions.ListByOwnerAsync(query.OwnerId, cancellationToken);
+        var assetList = await assets.ListAsync(cancellationToken);
+        var assetSymbols = assetList.ToDictionary(asset => asset.Id, asset => asset.Symbol);
+
+        return Result<IReadOnlyList<TransactionSummaryResponse>>.Success(
+            items
+                .Select(transaction => TransactionMapper.ToSummary(transaction, assetSymbols))
+                .OrderByDescending(item => item.OccurredAt)
+                .ToList());
+    }
+}

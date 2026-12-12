@@ -1,0 +1,203 @@
+@page "/transactions"
+@inject ListTransactionsHandler ListTransactions
+@inject ReconcileOwnTransfersHandler ReconcileOwnTransfers
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>Transações</PageTitle>
+
+<main class="catalog transactions-page">
+    <h1>Transações</h1>
+    <p class="hint">
+        Reconcilie saques e depósitos entre contas próprias (OwnTransfer). Matches usam mesmo ativo,
+        tolerância de quantidade e janela de tempo configuráveis.
+    </p>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+    }
+
+  <section class="filters">
+        <label>
+            Tolerância de quantidade (%)
+            <input @bind="tolerancePercentText" inputmode="decimal" />
+        </label>
+        <label>
+            Janela de tempo (horas)
+            <input @bind="timeWindowHoursText" inputmode="numeric" />
+        </label>
+        @if (ActiveOwner.OwnerId is null)
+        {
+            <p class="error">
+                Selecione um titular ativo na barra superior.
+            </p>
+        }
+        <button type="button" @onclick="ReconcileAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Reconciliar transferências próprias
+        </button>
+        <button type="button" @onclick="RefreshAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Atualizar lista
+        </button>
+    </section>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Tipo</th>
+                <th>Status</th>
+                <th>Classificação</th>
+                <th>Pernas</th>
+                <th>Descrição</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (items.Count == 0)
+            {
+                <tr>
+                    <td colspan="6">Nenhuma transação encontrada para este titular.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in items)
+                {
+                    <tr class="@GetRowClass(item)">
+                        <td>@item.OccurredAt.ToLocalTime().ToString("g")</td>
+                        <td>@item.TransactionType</td>
+                        <td>@item.Status</td>
+                        <td>
+                            @if (item.IsOwnTransfer)
+                            {
+                                <span class="badge-own-transfer">OwnTransfer</span>
+                            }
+                            else
+                            {
+                                <span>@(item.TaxClassification ?? "—")</span>
+                            }
+                        </td>
+                        <td>
+                            @foreach (var leg in item.Legs)
+                            {
+                                <div class="leg-line">
+                                    @FormatLeg(leg)
+                                </div>
+                            }
+                        </td>
+                        <td>@(item.Description ?? "—")</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</main>
+
+@code {
+    private readonly List<TransactionSummaryResponse> items = [];
+    private bool busy;
+    private string? statusMessage;
+    private bool statusOk = true;
+    private string tolerancePercentText = "0.5";
+    private string timeWindowHoursText = "48";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (ActiveOwner.OwnerId is null)
+        {
+            items.Clear();
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await ListTransactions.HandleAsync(
+                new ListTransactionsQuery(ActiveOwner.OwnerId.Value),
+                CancellationToken.None);
+
+            items.Clear();
+            if (result.IsSuccess && result.Value is not null)
+            {
+                items.AddRange(result.Value);
+                statusMessage = null;
+            }
+            else
+            {
+                statusOk = false;
+                statusMessage = result.Error?.Message ?? "Não foi possível carregar as transações.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ReconcileAsync()
+    {
+        if (ActiveOwner.OwnerId is null)
+        {
+            return;
+        }
+
+        if (!decimal.TryParse(tolerancePercentText, out var tolerance) || tolerance < 0m)
+        {
+            statusOk = false;
+            statusMessage = "Informe uma tolerância de quantidade válida (ex.: 0.5).";
+            return;
+        }
+
+        if (!int.TryParse(timeWindowHoursText, out var timeWindowHours) || timeWindowHours <= 0)
+        {
+            statusOk = false;
+            statusMessage = "Informe uma janela de tempo em horas válida (ex.: 48).";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await ReconcileOwnTransfers.HandleAsync(
+                new ReconcileOwnTransfersCommand(ActiveOwner.OwnerId.Value, tolerance, timeWindowHours),
+                CancellationToken.None);
+
+            if (result.IsSuccess && result.Value is not null)
+            {
+                statusOk = true;
+                statusMessage =
+                    $"Reconciliação concluída: {result.Value.MatchesCreated} par(es) OwnTransfer. " +
+                    $"Saídas consideradas: {result.Value.OutgoingLegsConsidered}, " +
+                    $"entradas: {result.Value.IncomingLegsConsidered}, " +
+                    $"saídas sem par: {result.Value.UnmatchedOutgoingLegs}, " +
+                    $"entradas sem par: {result.Value.UnmatchedIncomingLegs}.";
+                await RefreshAsync();
+            }
+            else
+            {
+                statusOk = false;
+                statusMessage = result.Error?.Message ?? "Falha na reconciliação.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string GetRowClass(TransactionSummaryResponse item) =>
+        item.IsOwnTransfer ? "row-own-transfer" : null;
+
+    private static string FormatLeg(TransactionLegResponse leg)
+    {
+        var quantity = leg.Quantity.ToString("0.##################", PtBr);
+        return $"{leg.Direction} {quantity} {leg.AssetSymbol}";
+    }
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}

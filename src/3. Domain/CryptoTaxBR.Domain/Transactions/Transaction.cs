@@ -142,4 +142,21 @@ public sealed class Transaction : Entity
         _legs.Add(leg);
         return leg;
     }
+
+    public bool IsOwnTransfer =>
+        string.Equals(TaxClassification, TransactionClassifications.OwnTransfer, StringComparison.Ordinal)
+        || string.Equals(AccountingClassification, TransactionClassifications.OwnTransfer, StringComparison.Ordinal);
+
+    public void MarkAsOwnTransferReconciled(decimal? confidenceScore)
+    {
+        if (Status is TransactionStatus.Rejected)
+        {
+            throw new DomainException("TransactionRejected", "A rejected transaction cannot be reconciled.");
+        }
+
+        Status = TransactionStatus.Reconciled;
+        AccountingClassification = TransactionClassifications.OwnTransfer;
+        TaxClassification = TransactionClassifications.OwnTransfer;
+        ClassificationConfidence = confidenceScore;
+    }
 }

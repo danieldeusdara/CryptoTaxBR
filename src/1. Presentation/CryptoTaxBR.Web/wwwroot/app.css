@@ -225,3 +225,22 @@ h1:focus {
 .imports-page .import-actions button.primary {
     font-weight: 600;
 }
+
+.transactions-page .row-own-transfer td {
+    background: #ecfdf5;
+}
+
+.transactions-page .badge-own-transfer {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.25rem;
+    background: #047857;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.transactions-page .leg-line {
+    font-family: ui-monospace, monospace;
+    font-size: 0.8rem;
+}

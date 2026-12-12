@@ -301,6 +301,59 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CryptoTaxBR.Domain.Reconciliation.TransferMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ConfidenceScore")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<string>("EvidenceJson")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("IncomingTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MatchMethod")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset?>("MatchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OutgoingTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReviewerNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncomingTransactionId");
+
+                    b.HasIndex("OutgoingTransactionId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("TransferMatches", (string)null);
+                });
+
             modelBuilder.Entity("CryptoTaxBR.Domain.Reporting.MonthlyTaxSummary", b =>
                 {
                     b.Property<Guid>("Id")
@@ -643,6 +696,27 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ImportBatchId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Reconciliation.TransferMatch", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Transactions.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("IncomingTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Transactions.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("OutgoingTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Owners.OwnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
