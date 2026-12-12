@@ -38,6 +38,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ListOwnerProfilesHandler>();
 
         services.AddScoped<ListMonthlyTaxSummariesHandler>();
+        services.AddScoped<CalculateMonthlyTaxSummariesHandler>();
         services.AddScoped<RecalculateMonthlyTaxSummaryHandler>();
 
         services.AddScoped<UploadCsvHandler>();

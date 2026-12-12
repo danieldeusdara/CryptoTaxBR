@@ -72,11 +72,15 @@ public sealed class MonthlyTaxSummary : Entity
 
     public void MarkAsCalculating()
     {
-        if (Status is not (MonthlyTaxSummaryStatus.NotCalculated or MonthlyTaxSummaryStatus.Calculated))
+        if (Status is not (
+            MonthlyTaxSummaryStatus.NotCalculated
+            or MonthlyTaxSummaryStatus.Calculated
+            or MonthlyTaxSummaryStatus.Delivered
+            or MonthlyTaxSummaryStatus.Sent))
         {
             throw new DomainException(
                 "StatusTransitionInvalid",
-                "Summary can only start calculating from not calculated or calculated status.");
+                "Summary can only start calculating from not calculated, calculated, delivered or sent status.");
         }
 
         Status = MonthlyTaxSummaryStatus.Calculating;

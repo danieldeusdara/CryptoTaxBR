@@ -1,5 +1,6 @@
 using CryptoTaxBR.Domain.Common;
 using CryptoTaxBR.Domain.Networks;
+using CryptoTaxBR.Domain.Tax;
 
 namespace CryptoTaxBR.Domain.Wallets;
 
@@ -19,6 +20,7 @@ public sealed class Wallet : Entity
         string? providerLabel,
         bool isOwnedByUser,
         bool isActive,
+        TaxCustodyScope taxCustodyScope,
         DateTimeOffset createdAt)
         : base(id)
     {
@@ -28,6 +30,7 @@ public sealed class Wallet : Entity
         ProviderLabel = providerLabel;
         IsOwnedByUser = isOwnedByUser;
         IsActive = isActive;
+        TaxCustodyScope = taxCustodyScope;
         CreatedAt = createdAt;
     }
 
@@ -43,6 +46,8 @@ public sealed class Wallet : Entity
 
     public bool IsActive { get; private set; }
 
+    public TaxCustodyScope TaxCustodyScope { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public IReadOnlyCollection<WalletAddress> Addresses => _addresses;
@@ -55,9 +60,11 @@ public sealed class Wallet : Entity
         string? providerLabel,
         bool isOwnedByUser,
         DateTimeOffset createdAt,
-        bool isActive = true)
+        bool isActive = true,
+        TaxCustodyScope taxCustodyScope = TaxCustodyScope.National)
     {
         ValidateWalletType(walletType);
+        ValidateTaxCustodyScope(taxCustodyScope);
 
         return new Wallet(
             id,
@@ -67,6 +74,7 @@ public sealed class Wallet : Entity
             Guard.Optional(providerLabel),
             isOwnedByUser,
             isActive,
+            taxCustodyScope,
             Guard.Required(createdAt, "TimestampRequired", "Timestamp is required."));
     }
 
@@ -75,14 +83,17 @@ public sealed class Wallet : Entity
         WalletType walletType,
         string? providerLabel,
         bool isOwnedByUser,
-        bool isActive)
+        bool isActive,
+        TaxCustodyScope taxCustodyScope)
     {
         ValidateWalletType(walletType);
+        ValidateTaxCustodyScope(taxCustodyScope);
         Name = Guard.Required(name, "WalletNameRequired", "Wallet name is required.");
         WalletType = walletType;
         ProviderLabel = Guard.Optional(providerLabel);
         IsOwnedByUser = isOwnedByUser;
         IsActive = isActive;
+        TaxCustodyScope = taxCustodyScope;
     }
 
     public WalletAddress AddAddress(
@@ -117,6 +128,14 @@ public sealed class Wallet : Entity
         if (!Enum.IsDefined(walletType))
         {
             throw new DomainException("WalletTypeInvalid", "Wallet type is invalid.");
+        }
+    }
+
+    private static void ValidateTaxCustodyScope(TaxCustodyScope taxCustodyScope)
+    {
+        if (!Enum.IsDefined(taxCustodyScope))
+        {
+            throw new DomainException("TaxCustodyScopeInvalid", "Tax custody scope is invalid.");
         }
     }
 }

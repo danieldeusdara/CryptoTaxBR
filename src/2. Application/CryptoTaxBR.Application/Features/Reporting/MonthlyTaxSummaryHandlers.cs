@@ -44,20 +44,3 @@ public sealed class ListMonthlyTaxSummariesHandler(IMonthlyTaxSummaryRepository 
             items.Select(MonthlyTaxSummaryMapper.ToResponse).ToList());
     }
 }
-
-public sealed class RecalculateMonthlyTaxSummaryHandler(IOwnerProfileRepository owners)
-{
-    public async Task<Result<MonthlyTaxSummaryResponse>> HandleAsync(
-        RecalculateMonthlyTaxSummaryCommand command,
-        CancellationToken cancellationToken)
-    {
-        if (!await owners.ExistsAsync(command.OwnerId, cancellationToken))
-        {
-            return Result<MonthlyTaxSummaryResponse>.Failure("OwnerNotFound", "Owner profile was not found.");
-        }
-
-        return Result<MonthlyTaxSummaryResponse>.Failure(
-            "TaxCalculationNotImplemented",
-            "O recálculo fiscal ainda não está implementado.");
-    }
-}

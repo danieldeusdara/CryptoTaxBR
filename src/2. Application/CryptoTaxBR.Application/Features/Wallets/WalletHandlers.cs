@@ -123,7 +123,8 @@ public sealed class UpdateWalletHandler(IWalletRepository wallets, IUnitOfWork u
             command.WalletType,
             command.ProviderLabel,
             command.IsOwnedByUser,
-            command.IsActive);
+            command.IsActive,
+            wallet.TaxCustodyScope);
         await wallets.UpdateAsync(wallet, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<WalletResponse>.Success(WalletMapper.ToResponse(wallet));

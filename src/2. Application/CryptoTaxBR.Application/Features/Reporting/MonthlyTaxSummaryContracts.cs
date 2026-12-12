@@ -29,4 +29,6 @@ public sealed record MonthlyTaxSummaryResponse(
 
 public sealed record ListMonthlyTaxSummariesQuery(Guid OwnerId);
 
+public sealed record CalculateMonthlyTaxSummariesCommand(Guid OwnerId, int? Year = null, int? Month = null);
+
 public sealed record RecalculateMonthlyTaxSummaryCommand(Guid OwnerId, int Year, int Month);

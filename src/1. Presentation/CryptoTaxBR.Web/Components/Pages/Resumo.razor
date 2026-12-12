@@ -1,16 +1,20 @@
 @page "/resumo"
 @inject ListMonthlyTaxSummariesHandler ListSummaries
+@inject CalculateMonthlyTaxSummariesHandler CalculateSummaries
 @inject ActiveOwnerState ActiveOwner
 
 <PageTitle>Resumo mensal</PageTitle>
 
 <main class="catalog report-summary">
     <h1>Resumo mensal fiscal</h1>
-    <p class="hint">Visualização inspirada em relatórios mensais de alienação. Cálculo real ainda não disponível.</p>
+    <p class="hint">Resumo mensal a partir da contabilidade (custo médio). Calcule a contabilidade antes do resumo fiscal.</p>
 
     <div class="filters">
         <button type="button" @onclick="LoadAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Carregar períodos
+        </button>
+        <button type="button" @onclick="CalculateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Calcular resumo mensal
         </button>
     </div>
 
@@ -127,8 +131,7 @@
     private bool statusOk;
     private bool busy;
 
-    private IReadOnlyList<MonthlyTaxSummaryResponse> Rows =>
-        persisted.Count > 0 ? persisted : GetPreviewRows();
+    private IReadOnlyList<MonthlyTaxSummaryResponse> Rows => persisted;
 
     protected override async Task OnInitializedAsync()
     {
@@ -161,9 +164,9 @@
 
             persisted = result.Value!.ToList();
             statusMessage = persisted.Count == 0
-                ? "Nenhum resumo salvo para este titular. Exibindo linhas de exemplo até o cálculo existir."
+                ? "Nenhum resumo salvo. Use \"Calcular resumo mensal\" após calcular a contabilidade."
                 : null;
-            statusOk = true;
+            statusOk = persisted.Count > 0;
         }
         catch (Exception exception)
         {
@@ -175,57 +178,44 @@
         }
     }
 
-    private static List<MonthlyTaxSummaryResponse> GetPreviewRows() =>
-    [
-        new(
-            Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
-            Guid.Empty,
-            2026,
-            1,
-            MonthlyTaxSummaryStatus.NotCalculated,
-            0m,
-            0,
-            0m,
-            0m,
-            0m,
-            0m,
-            0m,
-            0,
-            0m,
-            0m,
-            0m,
-            0m,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null),
-        new(
-            Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
-            Guid.Empty,
-            2025,
-            12,
-            MonthlyTaxSummaryStatus.Calculated,
-            12500.50m,
-            8,
-            120.30m,
-            450.75m,
-            15m,
-            67.61m,
-            8200m,
-            3,
-            45m,
-            -200m,
-            -150m,
-            0m,
-            500m,
-            300m,
-            "GCAP-2025-12",
-            "DARF-2025-12",
-            new DateTimeOffset(2026, 1, 10, 9, 0, 0, TimeSpan.FromHours(-3)),
-            null),
-    ];
+    private async Task CalculateAsync()
+    {
+        busy = true;
+        try
+        {
+            if (ActiveOwner.OwnerId is not Guid ownerId)
+            {
+                SetStatus("Cadastre um titular em Carteiras para calcular resumos.", false);
+                return;
+            }
+
+            var result = await CalculateSummaries.HandleAsync(
+                new CalculateMonthlyTaxSummariesCommand(ownerId),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            var count = result.Value!.Count;
+            await LoadAsync();
+            SetStatus(
+                count == 0
+                    ? "Nenhuma alienação contabilizada para gerar resumos."
+                    : $"Resumo mensal calculado para {count} período(s).",
+                true);
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
 
     private static string FormatPeriod(MonthlyTaxSummaryResponse row) =>
         $"{row.Month:00}/{row.Year}";

@@ -884,6 +884,11 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("TaxCustodyScope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("WalletType")
                         .IsRequired()
                         .HasMaxLength(32)
