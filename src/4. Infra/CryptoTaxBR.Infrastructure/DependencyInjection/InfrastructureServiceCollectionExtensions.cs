@@ -31,6 +31,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IRawSourceRecordRepository, RawSourceRecordRepository>();
         services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<ITransferMatchRepository, TransferMatchRepository>();
+        services.AddScoped<IAccountingRepository, AccountingRepository>();
         services.AddScoped<IExchangeCsvImporter, BinanceSpotTradeImporter>();
         services.AddScoped<IExchangeCsvImporterResolver, ExchangeCsvImporterResolver>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

@@ -22,6 +22,273 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.AccountingCalculationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CalculatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DisposalCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("PeriodEnd")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PeriodStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal>("TotalRealizedResultBrl")
+                        .HasPrecision(38, 8)
+                        .HasColumnType("numeric(38,8)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("OwnerId", "CalculatedAt");
+
+                    b.ToTable("AccountingCalculationRuns", (string)null);
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.AcquisitionLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountingPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTimeOffset>("AcquiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AcquisitionClassification")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CalculationRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("CostBasisBrl")
+                        .HasPrecision(38, 8)
+                        .HasColumnType("numeric(38,8)");
+
+                    b.Property<string>("CostBasisStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OriginTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("QuantityAcquired")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("QuantityRemaining")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("CalculationRunId");
+
+                    b.HasIndex("OriginTransactionId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("CalculationRunId", "AssetId")
+                        .IsUnique();
+
+                    b.ToTable("AcquisitionLots", (string)null);
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.Disposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountingPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CalculationRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CalculationStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("DisposalDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ProceedsBrl")
+                        .HasPrecision(38, 8)
+                        .HasColumnType("numeric(38,8)");
+
+                    b.Property<string>("ProceedsStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal>("QuantityDisposed")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("CalculationRunId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("TransactionId");
+
+                    b.ToTable("Disposals", (string)null);
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.LotAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AcquisitionLotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AllocationMethod")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal>("CostAllocatedBrl")
+                        .HasPrecision(38, 8)
+                        .HasColumnType("numeric(38,8)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DisposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("QuantityAllocated")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcquisitionLotId");
+
+                    b.HasIndex("DisposalId");
+
+                    b.ToTable("LotAllocations", (string)null);
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.RealizedGainLoss", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountingPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CalculationRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CostAllocatedBrl")
+                        .HasPrecision(38, 8)
+                        .HasColumnType("numeric(38,8)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DisposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ProceedsBrl")
+                        .HasPrecision(38, 8)
+                        .HasColumnType("numeric(38,8)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(38, 18)
+                        .HasColumnType("numeric(38,18)");
+
+                    b.Property<decimal>("RealizedResultBrl")
+                        .HasPrecision(38, 8)
+                        .HasColumnType("numeric(38,8)");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("CalculationRunId");
+
+                    b.HasIndex("DisposalId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("TransactionId");
+
+                    b.ToTable("RealizedGainLosses", (string)null);
+                });
+
             modelBuilder.Entity("CryptoTaxBR.Domain.Assets.Asset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -671,6 +938,117 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("WalletAddresses", (string)null);
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.AccountingCalculationRun", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Owners.OwnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.AcquisitionLot", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Assets.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Accounting.AccountingCalculationRun", null)
+                        .WithMany()
+                        .HasForeignKey("CalculationRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Transactions.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("OriginTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Owners.OwnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.Disposal", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Assets.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Accounting.AccountingCalculationRun", null)
+                        .WithMany()
+                        .HasForeignKey("CalculationRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Owners.OwnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Transactions.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.LotAllocation", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Accounting.AcquisitionLot", null)
+                        .WithMany()
+                        .HasForeignKey("AcquisitionLotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Accounting.Disposal", null)
+                        .WithMany()
+                        .HasForeignKey("DisposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CryptoTaxBR.Domain.Accounting.RealizedGainLoss", b =>
+                {
+                    b.HasOne("CryptoTaxBR.Domain.Assets.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Accounting.AccountingCalculationRun", null)
+                        .WithMany()
+                        .HasForeignKey("CalculationRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Accounting.Disposal", null)
+                        .WithMany()
+                        .HasForeignKey("DisposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Owners.OwnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CryptoTaxBR.Domain.Transactions.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CryptoTaxBR.Domain.Assets.Asset", b =>

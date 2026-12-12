@@ -2,6 +2,7 @@ using CryptoTaxBR.Domain.Assets;
 using CryptoTaxBR.Domain.Networks;
 using CryptoTaxBR.Domain.Owners;
 using CryptoTaxBR.Domain.Imports;
+using CryptoTaxBR.Domain.Accounting;
 using CryptoTaxBR.Domain.Reconciliation;
 using CryptoTaxBR.Domain.Reporting;
 using CryptoTaxBR.Domain.Transactions;
@@ -33,6 +34,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TransactionLeg> TransactionLegs => Set<TransactionLeg>();
 
     public DbSet<TransferMatch> TransferMatches => Set<TransferMatch>();
+
+    public DbSet<AccountingCalculationRun> AccountingCalculationRuns => Set<AccountingCalculationRun>();
+
+    public DbSet<AcquisitionLot> AcquisitionLots => Set<AcquisitionLot>();
+
+    public DbSet<Disposal> Disposals => Set<Disposal>();
+
+    public DbSet<LotAllocation> LotAllocations => Set<LotAllocation>();
+
+    public DbSet<RealizedGainLoss> RealizedGainLosses => Set<RealizedGainLoss>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

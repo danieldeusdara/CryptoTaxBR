@@ -244,3 +244,18 @@ h1:focus {
     font-family: ui-monospace, monospace;
     font-size: 0.8rem;
 }
+
+.accounting-page .result-gain {
+    color: #047857;
+    font-weight: 600;
+}
+
+.accounting-page .result-loss {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.accounting-page .warnings-list {
+    font-size: 0.85rem;
+    color: #92400e;
+}

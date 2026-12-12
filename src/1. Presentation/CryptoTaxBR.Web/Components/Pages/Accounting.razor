@@ -1,0 +1,188 @@
+@page "/accounting"
+@inject CalculateAccountingHandler CalculateAccounting
+@inject GetLatestAccountingSummaryHandler GetLatestAccounting
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>Contabilidade</PageTitle>
+
+<main class="catalog accounting-page">
+    <h1>Contabilidade (custo médio)</h1>
+    <p class="hint">
+        Reprocessa todas as transações em ordem cronológica com política
+        <strong>@AccountingPolicyVersions.WeightedAverageV1</strong>.
+        OwnTransfer não gera disposal. Trades usam pernas em BRL como custo e proceeds.
+    </p>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+    }
+
+    <section class="filters">
+        @if (ActiveOwner.OwnerId is null)
+        {
+            <p class="error">Selecione um titular ativo na barra superior.</p>
+        }
+        <button type="button" @onclick="CalculateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Calcular contabilidade
+        </button>
+        <button type="button" @onclick="LoadLatestAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Carregar último resultado
+        </button>
+    </section>
+
+    @if (summary is not null)
+    {
+        <section class="report-summary">
+            <h2>Resumo</h2>
+            <ul>
+                <li>Execução: @summary.CalculatedAt.ToLocalTime().ToString("g")</li>
+                <li>Política: @summary.PolicyVersion</li>
+                <li>Disposals: @summary.DisposalCount</li>
+                <li>OwnTransfer ignorados: @summary.SkippedOwnTransferCount</li>
+                <li>Disposals incompletos: @summary.IncompleteDisposalCount</li>
+                <li>
+                    <strong>Resultado realizado total (BRL): @FormatBrl(summary.TotalRealizedResultBrl)</strong>
+                </li>
+            </ul>
+
+            @if (summary.Warnings.Count > 0)
+            {
+                <h3>Avisos</h3>
+                <ul class="warnings-list">
+                    @foreach (var warning in summary.Warnings)
+                    {
+                        <li>@warning</li>
+                    }
+                </ul>
+            }
+
+            <h3>Por ativo</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ativo</th>
+                        <th>Disposals</th>
+                        <th>Proceeds (BRL)</th>
+                        <th>Custo (BRL)</th>
+                        <th>Resultado (BRL)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (summary.ByAsset.Count == 0)
+                    {
+                        <tr><td colspan="5">Nenhum realization neste período.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var row in summary.ByAsset)
+                        {
+                            <tr>
+                                <td>@row.AssetSymbol</td>
+                                <td>@row.DisposalCount</td>
+                                <td>@FormatBrl(row.TotalProceedsBrl)</td>
+                                <td>@FormatBrl(row.TotalCostBrl)</td>
+                                <td class="@GetResultClass(row.NetRealizedResultBrl)">@FormatBrl(row.NetRealizedResultBrl)</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+</main>
+
+@code {
+    private CalculateAccountingResponse? summary;
+    private bool busy;
+    private string? statusMessage;
+    private bool statusOk = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+        await LoadLatestAsync();
+    }
+
+    private async Task CalculateAsync()
+    {
+        if (ActiveOwner.OwnerId is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await CalculateAccounting.HandleAsync(
+                new CalculateAccountingCommand(ActiveOwner.OwnerId.Value),
+                CancellationToken.None);
+
+            ApplyResult(result, "Cálculo contábil concluído.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task LoadLatestAsync()
+    {
+        if (ActiveOwner.OwnerId is null)
+        {
+            summary = null;
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await GetLatestAccounting.HandleAsync(
+                new GetLatestAccountingSummaryQuery(ActiveOwner.OwnerId.Value),
+                CancellationToken.None);
+
+            if (result.IsSuccess)
+            {
+                summary = result.Value;
+                statusMessage = null;
+            }
+            else if (result.Error?.Code == "AccountingNotCalculated")
+            {
+                summary = null;
+                statusMessage = null;
+            }
+            else
+            {
+                statusOk = false;
+                statusMessage = result.Error?.Message;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void ApplyResult(Result<CalculateAccountingResponse> result, string successMessage)
+    {
+        if (result.IsSuccess && result.Value is not null)
+        {
+            summary = result.Value;
+            statusOk = true;
+            statusMessage = successMessage;
+        }
+        else
+        {
+            statusOk = false;
+            statusMessage = result.Error?.Message ?? "Falha no cálculo contábil.";
+        }
+    }
+
+    private static string FormatBrl(decimal value) => value.ToString("N2", PtBr);
+
+    private static string? GetResultClass(decimal value) =>
+        value > 0m ? "result-gain" : value < 0m ? "result-loss" : null;
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}

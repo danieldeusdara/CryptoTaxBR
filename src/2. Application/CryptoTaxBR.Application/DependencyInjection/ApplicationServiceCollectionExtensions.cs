@@ -1,3 +1,4 @@
+using CryptoTaxBR.Application.Features.Accounting;
 using CryptoTaxBR.Application.Features.Assets;
 using CryptoTaxBR.Application.Features.Imports;
 using CryptoTaxBR.Application.Features.Networks;
@@ -46,6 +47,9 @@ public static class ApplicationServiceCollectionExtensions
 
         services.AddScoped<ReconcileOwnTransfersHandler>();
         services.AddScoped<ListTransactionsHandler>();
+
+        services.AddScoped<CalculateAccountingHandler>();
+        services.AddScoped<GetLatestAccountingSummaryHandler>();
 
         return services;
     }
