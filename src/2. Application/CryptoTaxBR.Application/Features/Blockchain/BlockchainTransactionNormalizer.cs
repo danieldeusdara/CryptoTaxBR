@@ -24,11 +24,13 @@ public sealed class BlockchainTransactionNormalizer
         string networkKey)
     {
         ArgumentNullException.ThrowIfNull(raw);
-        var watched = NormalizeAddress(watchedAddress);
         var network = networkKey.Trim().ToLowerInvariant();
-        var from = NormalizeAddress(raw.From);
-        var to = string.IsNullOrWhiteSpace(raw.To) ? null : NormalizeAddress(raw.To);
-        var hash = raw.Hash.Trim().ToLowerInvariant();
+        var watched = NormalizeAddress(watchedAddress, network);
+        var from = NormalizeAddress(raw.From, network);
+        var to = string.IsNullOrWhiteSpace(raw.To) ? null : NormalizeAddress(raw.To, network);
+        var hash = BlockchainNetworks.UsesCaseSensitiveAddresses(network)
+            ? raw.Hash.Trim()
+            : raw.Hash.Trim().ToLowerInvariant();
         var contract = string.IsNullOrWhiteSpace(raw.TokenContract)
             ? null
             : raw.TokenContract.Trim().ToLowerInvariant();
@@ -183,7 +185,7 @@ public sealed class BlockchainTransactionNormalizer
             return;
         }
 
-        var description = Fit($"Taxa de rede Ethereum. Hash {hash}. De {from} para {to ?? "—"}.");
+        var description = Fit($"{NetworkFeeLabel(network)} Hash {hash}. De {from} para {to ?? "—"}.");
         drafts.Add(new ChainTransactionDraft(
             ExternalId(network, hash, ExplorerMovementKind.Native, null, null, raw.FeeRaw, watched, "fee"),
             hash,
@@ -234,7 +236,7 @@ public sealed class BlockchainTransactionNormalizer
         var directionLabel = direction == LegDirection.In ? "recebido" : "enviado";
         var assetLabel = isNative ? "ETH" : symbol;
         var contractLabel = tokenContract is null ? string.Empty : $" Contrato {tokenContract}.";
-        var description = Fit($"{assetLabel} {directionLabel} na Ethereum.{contractLabel} Hash {hash}. De {from} para {to ?? "—"}.");
+        var description = Fit($"{assetLabel} {directionLabel} na {NetworkLabel(network)}.{contractLabel} Hash {hash}. De {from} para {to ?? "—"}.");
 
         return new ChainTransactionDraft(
             ExternalId(network, hash, raw.Kind, tokenContract, raw.EventIndex, raw.ValueRaw, watched, role),
@@ -415,7 +417,26 @@ public sealed class BlockchainTransactionNormalizer
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
     }
 
-    private static string NormalizeAddress(string address) => address.Trim().ToLowerInvariant();
+    private static string NormalizeAddress(string address, string networkKey) =>
+        BlockchainNetworks.UsesCaseSensitiveAddresses(networkKey)
+            ? address.Trim()
+            : address.Trim().ToLowerInvariant();
+
+    private static string NetworkLabel(string networkKey) =>
+        networkKey switch
+        {
+            BlockchainNetworks.EthereumMainnet => "Ethereum",
+            BlockchainNetworks.SolanaMainnet => "Solana",
+            _ => networkKey,
+        };
+
+    private static string NetworkFeeLabel(string networkKey) =>
+        networkKey switch
+        {
+            BlockchainNetworks.EthereumMainnet => "Taxa de rede Ethereum.",
+            BlockchainNetworks.SolanaMainnet => "Taxa de rede Solana.",
+            _ => "Taxa de rede.",
+        };
 
     private static string Fit(string description) =>
         description.Length <= MaxDescriptionLength

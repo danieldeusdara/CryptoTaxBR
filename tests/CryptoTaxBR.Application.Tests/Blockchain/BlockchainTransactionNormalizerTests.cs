@@ -101,6 +101,37 @@ public sealed class BlockchainTransactionNormalizerTests
     }
 
     [Fact]
+    public void Solana_addresses_keep_base58_casing_for_role_detection()
+    {
+        const string watched = "So11111111111111111111111111111111111111112";
+        const string other = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        var raw = new ExplorerRawTransaction(
+            "sigCaseSensitive",
+            BlockNumber: 1,
+            DateTimeOffset.FromUnixTimeSeconds(1_700_000_000),
+            other,
+            watched,
+            ExplorerMovementKind.Native,
+            "sol",
+            "SOL",
+            "Solana",
+            "1000000000",
+            9,
+            FeeRaw: null,
+            FeeDecimals: null,
+            TokenContract: null,
+            EventIndex: null,
+            Succeeded: true,
+            RawJson: "{}");
+
+        var result = _normalizer.Normalize(raw, watched, "solana-mainnet");
+
+        var draft = Assert.Single(result.Drafts);
+        Assert.Equal(TransactionType.Deposit, draft.TransactionType);
+        Assert.Contains("Solana", draft.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Fingerprint_is_stable_and_depends_on_the_watched_address()
     {
         var raw = Native(from: Other, to: Watched, value: "1000000000000000000");

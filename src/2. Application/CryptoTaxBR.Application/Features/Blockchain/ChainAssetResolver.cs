@@ -6,7 +6,13 @@ namespace CryptoTaxBR.Application.Features.Blockchain;
 
 internal sealed class ChainAssetResolver(IAssetRepository assets, TimeProvider timeProvider)
 {
-    private const string MetadataSource = "explorer:etherscan";
+    private static string MetadataSource(Network network) =>
+        network.NetworkKey.Value switch
+        {
+            BlockchainNetworks.EthereumMainnet => "explorer:etherscan",
+            BlockchainNetworks.SolanaMainnet => "explorer:helius",
+            _ => "explorer:blockchain",
+        };
 
     private readonly Dictionary<string, Asset> _cache = new(StringComparer.Ordinal);
 
@@ -42,7 +48,7 @@ internal sealed class ChainAssetResolver(IAssetRepository assets, TimeProvider t
                 leg.Name,
                 leg.Symbol,
                 leg.Decimals,
-                MetadataSource,
+                MetadataSource(network),
                 now)
             : Asset.CreateToken(
                 Guid.NewGuid(),
@@ -52,7 +58,7 @@ internal sealed class ChainAssetResolver(IAssetRepository assets, TimeProvider t
                 leg.Name,
                 leg.Symbol,
                 leg.Decimals,
-                MetadataSource,
+                MetadataSource(network),
                 now);
 
         await assets.AddAsync(created, cancellationToken);

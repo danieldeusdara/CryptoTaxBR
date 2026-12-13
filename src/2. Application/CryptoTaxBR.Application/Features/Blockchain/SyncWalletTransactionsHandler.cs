@@ -69,7 +69,7 @@ public sealed class SyncWalletTransactionsHandler(
             {
                 skipped++;
                 messages.Add(
-                    $"O endereço {address.Address.Value} na rede {network.Name} não foi sincronizado. A leitura pública inicial cobre Ethereum mainnet (network key {BlockchainNetworks.EthereumMainnet}).");
+                    $"O endereço {address.Address.Value} na rede {network.Name} não foi sincronizado. Leitura pública disponível: {BlockchainNetworks.EthereumMainnet} e {BlockchainNetworks.SolanaMainnet}.");
                 continue;
             }
 
@@ -166,128 +166,154 @@ public sealed class SyncWalletTransactionsHandler(
         }
 
         var assetResolver = new ChainAssetResolver(assets, timeProvider);
-        var sourceKey = BlockchainSourceKeys.EtherscanEthereumMainnet;
-        var batch = ImportBatch.Create(
-            Guid.NewGuid(),
-            wallet.OwnerId,
-            ImportSourceType.WalletProvider,
-            sourceKey,
-            ParserVersion,
-            accountId: null,
-            originalFileName: null,
-            fileHash: null,
-            now);
-        batch.MarkParsing(now);
-
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var records = new List<RawSourceRecord>();
+        var batchesCreated = new List<ImportBatch>();
+        var allRecords = new List<RawSourceRecord>();
         var domainTransactions = new List<Transaction>();
         var duplicates = 0;
         var ignored = 0;
         var needsReview = 0;
-        var rowNumber = 0;
 
-        foreach (var row in rows)
+        foreach (var group in rows.GroupBy(row => row.Network.NetworkKey.Value, StringComparer.Ordinal))
         {
-            var fingerprint = row.Normalized.SourceFingerprint;
-            if (!seen.Add(fingerprint))
-            {
-                duplicates++;
-                continue;
-            }
-
-            rowNumber++;
-            var payloadJson = string.IsNullOrWhiteSpace(row.Raw.RawJson) ? "{}" : row.Raw.RawJson;
-            var record = RawSourceRecord.Create(
+            var sourceKey = BlockchainSourceKeys.ForNetworkKey(group.Key);
+            var batch = ImportBatch.Create(
                 Guid.NewGuid(),
-                batch.Id,
-                fingerprint,
-                rowNumber,
-                payloadJson,
-                PayloadHash(fingerprint, payloadJson),
-                now,
-                RawSourceProcessingStatus.Valid,
-                errorCode: null,
-                errorMessage: null);
+                wallet.OwnerId,
+                ImportSourceType.WalletProvider,
+                sourceKey,
+                ParserVersion,
+                accountId: null,
+                originalFileName: null,
+                fileHash: null,
+                now);
+            batch.MarkParsing(now);
 
-            if (await rawRecords.ExistsCommittedSourceRecordAsync(
-                    wallet.OwnerId,
-                    sourceKey,
-                    fingerprint,
-                    cancellationToken))
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var records = new List<RawSourceRecord>();
+            var rowNumber = 0;
+            var groupNeedsReview = 0;
+
+            foreach (var row in group)
             {
-                record.MarkDuplicate("Transação já importada para este titular.");
-                records.Add(record);
-                duplicates++;
-                continue;
-            }
+                var fingerprint = row.Normalized.SourceFingerprint;
+                if (!seen.Add(fingerprint))
+                {
+                    duplicates++;
+                    continue;
+                }
 
-            record.MarkCommitted();
-            records.Add(record);
-
-            if (row.Normalized.Drafts.Count == 0)
-            {
-                ignored++;
-                continue;
-            }
-
-            foreach (var draft in row.Normalized.Drafts)
-            {
-                var transaction = Transaction.CreateFromBlockchain(
+                rowNumber++;
+                var payloadJson = string.IsNullOrWhiteSpace(row.Raw.RawJson) ? "{}" : row.Raw.RawJson;
+                var record = RawSourceRecord.Create(
                     Guid.NewGuid(),
-                    wallet.OwnerId,
                     batch.Id,
                     fingerprint,
-                    row.Network.Id,
-                    draft.ExternalId,
-                    draft.TransactionHash,
-                    draft.EventIndex,
-                    draft.TransactionType,
-                    draft.OccurredAt,
+                    rowNumber,
+                    payloadJson,
+                    PayloadHash(fingerprint, payloadJson),
                     now,
-                    draft.Status,
-                    draft.Description);
+                    RawSourceProcessingStatus.Valid,
+                    errorCode: null,
+                    errorMessage: null);
 
-                if (draft.Leg is { } leg)
+                if (await rawRecords.ExistsCommittedSourceRecordAsync(
+                        wallet.OwnerId,
+                        sourceKey,
+                        fingerprint,
+                        cancellationToken))
                 {
-                    var asset = await assetResolver.ResolveAsync(row.Network, leg, cancellationToken);
-                    transaction.AddLeg(
+                    record.MarkDuplicate("Transação já importada para este titular.");
+                    records.Add(record);
+                    duplicates++;
+                    continue;
+                }
+
+                record.MarkCommitted();
+                records.Add(record);
+
+                if (row.Normalized.Drafts.Count == 0)
+                {
+                    ignored++;
+                    continue;
+                }
+
+                foreach (var draft in row.Normalized.Drafts)
+                {
+                    var transaction = Transaction.CreateFromBlockchain(
                         Guid.NewGuid(),
-                        asset.Id,
-                        leg.Direction,
-                        leg.Quantity,
-                        ValuationStatus.Unknown,
-                        leg.Notes);
-                }
+                        wallet.OwnerId,
+                        batch.Id,
+                        fingerprint,
+                        row.Network.Id,
+                        draft.ExternalId,
+                        draft.TransactionHash,
+                        draft.EventIndex,
+                        draft.TransactionType,
+                        draft.OccurredAt,
+                        now,
+                        draft.Status,
+                        draft.Description);
 
-                if (draft.Status == TransactionStatus.NeedsReview)
-                {
-                    needsReview++;
-                }
+                    if (draft.Leg is { } leg)
+                    {
+                        var asset = await assetResolver.ResolveAsync(row.Network, leg, cancellationToken);
+                        transaction.AddLeg(
+                            Guid.NewGuid(),
+                            asset.Id,
+                            leg.Direction,
+                            leg.Quantity,
+                            ValuationStatus.Unknown,
+                            leg.Notes);
+                    }
 
-                domainTransactions.Add(transaction);
+                    if (draft.Status == TransactionStatus.NeedsReview)
+                    {
+                        groupNeedsReview++;
+                        needsReview++;
+                    }
+
+                    domainTransactions.Add(transaction);
+                }
             }
+
+            if (records.Count == 0)
+            {
+                continue;
+            }
+
+            var imported = records.Count(record => record.ProcessingStatus == RawSourceProcessingStatus.Committed);
+            var summary = JsonSerializer.Serialize(new
+            {
+                walletId = wallet.Id,
+                networkKey = group.Key,
+                addresses = reads.Select(read => read.Address.Address.Value).ToArray(),
+                hasMore,
+            });
+            var batchDuplicates = records.Count(record =>
+                record.ProcessingStatus == RawSourceProcessingStatus.Duplicate);
+            batch.MarkPreview(records.Count, errorCount: 0, groupNeedsReview, summary);
+            batch.MarkCommitted(now, imported, batchDuplicates, errorCount: 0);
+            batchesCreated.Add(batch);
+            allRecords.AddRange(records);
         }
 
-        var imported = records.Count(record => record.ProcessingStatus == RawSourceProcessingStatus.Committed);
-        var summary = JsonSerializer.Serialize(new
+        foreach (var batch in batchesCreated)
         {
-            walletId = wallet.Id,
-            addresses = reads.Select(read => read.Address.Address.Value).ToArray(),
-            hasMore,
-        });
-        batch.MarkPreview(records.Count, errorCount: 0, needsReview, summary);
-        batch.MarkCommitted(now, imported, duplicates, errorCount: 0);
+            await batches.AddAsync(batch, cancellationToken);
+        }
 
-        await batches.AddAsync(batch, cancellationToken);
-        await rawRecords.AddRangeAsync(records, cancellationToken);
-        await transactions.AddRangeAsync(domainTransactions, cancellationToken);
+        if (allRecords.Count > 0)
+        {
+            await rawRecords.AddRangeAsync(allRecords, cancellationToken);
+            await transactions.AddRangeAsync(domainTransactions, cancellationToken);
+        }
+
         await wallets.UpdateAsync(wallet, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<SyncWalletTransactionsResponse>.Success(
             new SyncWalletTransactionsResponse(
-                batch.Id,
+                batchesCreated.Count == 1 ? batchesCreated[0].Id : null,
                 reads.Count,
                 skipped,
                 domainTransactions.Count,

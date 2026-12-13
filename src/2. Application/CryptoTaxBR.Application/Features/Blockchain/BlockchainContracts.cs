@@ -5,11 +5,26 @@ namespace CryptoTaxBR.Application.Features.Blockchain;
 public static class BlockchainNetworks
 {
     public const string EthereumMainnet = "ethereum-mainnet";
+
+    public const string SolanaMainnet = "solana-mainnet";
+
+    public static bool UsesCaseSensitiveAddresses(string networkKey) =>
+        string.Equals(networkKey, SolanaMainnet, StringComparison.Ordinal);
 }
 
 public static class BlockchainSourceKeys
 {
     public const string EtherscanEthereumMainnet = "etherscan-ethereum-mainnet";
+
+    public const string HeliusSolanaMainnet = "helius-solana-mainnet";
+
+    public static string ForNetworkKey(string networkKey) =>
+        networkKey switch
+        {
+            BlockchainNetworks.EthereumMainnet => EtherscanEthereumMainnet,
+            BlockchainNetworks.SolanaMainnet => HeliusSolanaMainnet,
+            _ => throw new InvalidOperationException($"Não há chave de origem de explorer para a rede {networkKey}."),
+        };
 }
 
 public sealed record SyncWalletTransactionsCommand(Guid OwnerId, Guid WalletId);

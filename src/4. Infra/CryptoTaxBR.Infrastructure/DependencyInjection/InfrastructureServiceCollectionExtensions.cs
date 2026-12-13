@@ -46,6 +46,14 @@ public static class InfrastructureServiceCollectionExtensions
             .RemoveAllLoggers();
         services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<EtherscanExplorerClient>());
 
+        services.Configure<HeliusOptions>(configuration.GetSection(HeliusOptions.SectionName));
+        services.AddHttpClient<HeliusExplorerClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<HeliusExplorerClient>());
+
         return services;
     }
 }
