@@ -8,8 +8,11 @@ public static class BlockchainNetworks
 
     public const string SolanaMainnet = "solana-mainnet";
 
+    public const string BitcoinMainnet = "bitcoin-mainnet";
+
     public static bool UsesCaseSensitiveAddresses(string networkKey) =>
-        string.Equals(networkKey, SolanaMainnet, StringComparison.Ordinal);
+        string.Equals(networkKey, SolanaMainnet, StringComparison.Ordinal)
+        || string.Equals(networkKey, BitcoinMainnet, StringComparison.Ordinal);
 }
 
 public static class BlockchainSourceKeys
@@ -18,11 +21,14 @@ public static class BlockchainSourceKeys
 
     public const string HeliusSolanaMainnet = "helius-solana-mainnet";
 
+    public const string BlockstreamBitcoinMainnet = "blockstream-bitcoin-mainnet";
+
     public static string ForNetworkKey(string networkKey) =>
         networkKey switch
         {
             BlockchainNetworks.EthereumMainnet => EtherscanEthereumMainnet,
             BlockchainNetworks.SolanaMainnet => HeliusSolanaMainnet,
+            BlockchainNetworks.BitcoinMainnet => BlockstreamBitcoinMainnet,
             _ => throw new InvalidOperationException($"Não há chave de origem de explorer para a rede {networkKey}."),
         };
 }

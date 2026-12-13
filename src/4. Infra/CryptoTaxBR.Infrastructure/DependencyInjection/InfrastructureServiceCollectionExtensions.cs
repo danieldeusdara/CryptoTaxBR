@@ -54,6 +54,14 @@ public static class InfrastructureServiceCollectionExtensions
             .RemoveAllLoggers();
         services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<HeliusExplorerClient>());
 
+        services.Configure<BlockstreamOptions>(configuration.GetSection(BlockstreamOptions.SectionName));
+        services.AddHttpClient<BlockstreamExplorerClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<BlockstreamExplorerClient>());
+
         return services;
     }
 }

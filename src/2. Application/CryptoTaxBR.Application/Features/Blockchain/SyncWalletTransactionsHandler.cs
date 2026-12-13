@@ -69,7 +69,7 @@ public sealed class SyncWalletTransactionsHandler(
             {
                 skipped++;
                 messages.Add(
-                    $"O endereço {address.Address.Value} na rede {network.Name} não foi sincronizado. Leitura pública disponível: {BlockchainNetworks.EthereumMainnet} e {BlockchainNetworks.SolanaMainnet}.");
+                    $"O endereço {address.Address.Value} na rede {network.Name} não foi sincronizado. Leitura pública disponível: {BlockchainNetworks.EthereumMainnet}, {BlockchainNetworks.SolanaMainnet} e {BlockchainNetworks.BitcoinMainnet}.");
                 continue;
             }
 

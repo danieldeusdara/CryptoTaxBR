@@ -234,7 +234,7 @@ public sealed class BlockchainTransactionNormalizer
         }
 
         var directionLabel = direction == LegDirection.In ? "recebido" : "enviado";
-        var assetLabel = isNative ? "ETH" : symbol;
+        var assetLabel = symbol;
         var contractLabel = tokenContract is null ? string.Empty : $" Contrato {tokenContract}.";
         var description = Fit($"{assetLabel} {directionLabel} na {NetworkLabel(network)}.{contractLabel} Hash {hash}. De {from} para {to ?? "—"}.");
 
@@ -427,6 +427,7 @@ public sealed class BlockchainTransactionNormalizer
         {
             BlockchainNetworks.EthereumMainnet => "Ethereum",
             BlockchainNetworks.SolanaMainnet => "Solana",
+            BlockchainNetworks.BitcoinMainnet => "Bitcoin",
             _ => networkKey,
         };
 
@@ -435,6 +436,7 @@ public sealed class BlockchainTransactionNormalizer
         {
             BlockchainNetworks.EthereumMainnet => "Taxa de rede Ethereum.",
             BlockchainNetworks.SolanaMainnet => "Taxa de rede Solana.",
+            BlockchainNetworks.BitcoinMainnet => "Taxa de rede Bitcoin.",
             _ => "Taxa de rede.",
         };
 
