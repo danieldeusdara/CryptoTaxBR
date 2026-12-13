@@ -62,6 +62,22 @@ public static class InfrastructureServiceCollectionExtensions
             .RemoveAllLoggers();
         services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<ArbitrumExplorerClient>());
 
+        services.Configure<AvalancheOptions>(configuration.GetSection(AvalancheOptions.SectionName));
+        services.AddHttpClient<AvalancheExplorerClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<AvalancheExplorerClient>());
+
+        services.Configure<NearOptions>(configuration.GetSection(NearOptions.SectionName));
+        services.AddHttpClient<NearExplorerClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<NearExplorerClient>());
+
         services.Configure<HeliusOptions>(configuration.GetSection(HeliusOptions.SectionName));
         services.AddHttpClient<HeliusExplorerClient>(client =>
             {

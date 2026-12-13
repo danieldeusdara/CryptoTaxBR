@@ -14,9 +14,14 @@ public static class BlockchainNetworks
 
     public const string ArbitrumMainnet = "arbitrum-mainnet";
 
+    public const string AvalancheMainnet = "avalanche-mainnet";
+
+    public const string NearMainnet = "near-mainnet";
+
     public static bool UsesCaseSensitiveAddresses(string networkKey) =>
         string.Equals(networkKey, SolanaMainnet, StringComparison.Ordinal)
-        || string.Equals(networkKey, BitcoinMainnet, StringComparison.Ordinal);
+        || string.Equals(networkKey, BitcoinMainnet, StringComparison.Ordinal)
+        || string.Equals(networkKey, NearMainnet, StringComparison.Ordinal);
 }
 
 public static class BlockchainSourceKeys
@@ -31,14 +36,20 @@ public static class BlockchainSourceKeys
 
     public const string EtherscanArbitrumMainnet = "etherscan-arbitrum-mainnet";
 
+    public const string EtherscanAvalancheMainnet = "etherscan-avalanche-mainnet";
+
+    public const string NearBlocksNearMainnet = "nearblocks-near-mainnet";
+
     public static string ForNetworkKey(string networkKey) =>
         networkKey switch
         {
             BlockchainNetworks.EthereumMainnet => EtherscanEthereumMainnet,
             BlockchainNetworks.PolygonMainnet => EtherscanPolygonMainnet,
             BlockchainNetworks.ArbitrumMainnet => EtherscanArbitrumMainnet,
+            BlockchainNetworks.AvalancheMainnet => EtherscanAvalancheMainnet,
             BlockchainNetworks.SolanaMainnet => HeliusSolanaMainnet,
             BlockchainNetworks.BitcoinMainnet => BlockstreamBitcoinMainnet,
+            BlockchainNetworks.NearMainnet => NearBlocksNearMainnet,
             _ => throw new InvalidOperationException($"Não há chave de origem de explorer para a rede {networkKey}."),
         };
 }

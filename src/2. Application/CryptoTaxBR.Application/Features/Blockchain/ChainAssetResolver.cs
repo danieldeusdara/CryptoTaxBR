@@ -12,8 +12,10 @@ internal sealed class ChainAssetResolver(IAssetRepository assets, TimeProvider t
             BlockchainNetworks.EthereumMainnet => "explorer:etherscan",
             BlockchainNetworks.PolygonMainnet => "explorer:polygonscan",
             BlockchainNetworks.ArbitrumMainnet => "explorer:arbiscan",
+            BlockchainNetworks.AvalancheMainnet => "explorer:snowtrace",
             BlockchainNetworks.SolanaMainnet => "explorer:helius",
             BlockchainNetworks.BitcoinMainnet => "explorer:blockstream",
+            BlockchainNetworks.NearMainnet => "explorer:nearblocks",
             _ => "explorer:blockchain",
         };
 

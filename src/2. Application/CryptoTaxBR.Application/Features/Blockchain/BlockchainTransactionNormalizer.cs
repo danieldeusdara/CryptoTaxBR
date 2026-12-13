@@ -428,8 +428,10 @@ public sealed class BlockchainTransactionNormalizer
             BlockchainNetworks.EthereumMainnet => "Ethereum",
             BlockchainNetworks.PolygonMainnet => "Polygon",
             BlockchainNetworks.ArbitrumMainnet => "Arbitrum",
+            BlockchainNetworks.AvalancheMainnet => "Avalanche",
             BlockchainNetworks.SolanaMainnet => "Solana",
             BlockchainNetworks.BitcoinMainnet => "Bitcoin",
+            BlockchainNetworks.NearMainnet => "NEAR",
             _ => networkKey,
         };
 
@@ -439,8 +441,10 @@ public sealed class BlockchainTransactionNormalizer
             BlockchainNetworks.EthereumMainnet => "Taxa de rede Ethereum.",
             BlockchainNetworks.PolygonMainnet => "Taxa de rede Polygon.",
             BlockchainNetworks.ArbitrumMainnet => "Taxa de rede Arbitrum.",
+            BlockchainNetworks.AvalancheMainnet => "Taxa de rede Avalanche.",
             BlockchainNetworks.SolanaMainnet => "Taxa de rede Solana.",
             BlockchainNetworks.BitcoinMainnet => "Taxa de rede Bitcoin.",
+            BlockchainNetworks.NearMainnet => "Taxa de rede NEAR.",
             _ => "Taxa de rede.",
         };
 
