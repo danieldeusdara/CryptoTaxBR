@@ -31,6 +31,7 @@ public sealed record TransactionSummaryResponse(
     bool IsOwnTransfer,
     IReadOnlyList<TransactionLegResponse> Legs,
     string? Description,
+    string? ImportOriginLabel,
     string? TaxCustodyScopeLabel,
     string? TaxCustodyScopeSource,
     string? TaxCustodyClassificationWarning);

@@ -96,13 +96,19 @@ public sealed class WeightedAverageAccountingEngine
                         warnings);
                     break;
                 case TransactionType.Deposit:
-                    warnings.Add($"Deposit {transaction.Id} ignored: unknown acquisition cost.");
+                    warnings.Add(FormatOnChainDataGapWarning(
+                        transaction,
+                        "entrada on-chain ignorada na contabilidade: custo de aquisição em BRL desconhecido. Informe preço/custo ou classifique como transferência própria."));
                     break;
                 case TransactionType.Withdrawal:
-                    warnings.Add($"Withdrawal {transaction.Id} ignored: unmatched movement (not OwnTransfer).");
+                    warnings.Add(FormatOnChainDataGapWarning(
+                        transaction,
+                        "saída on-chain ignorada na contabilidade: não é OwnTransfer e não há valor de alienação em BRL. Revise classificação ou informe proceeds."));
                     break;
                 default:
-                    warnings.Add($"Transaction {transaction.Id} ({transaction.TransactionType}) skipped for accounting.");
+                    warnings.Add(FormatOnChainDataGapWarning(
+                        transaction,
+                        $"tipo {transaction.TransactionType} ignorado na contabilidade."));
                     break;
             }
         }
@@ -150,7 +156,9 @@ public sealed class WeightedAverageAccountingEngine
         }
         else if (cryptoIn.Count > 0 && fiatOut == 0m)
         {
-            warnings.Add($"Trade {transaction.Id}: crypto acquisition without BRL cost.");
+            warnings.Add(FormatOnChainDataGapWarning(
+                transaction,
+                "compra sem custo em BRL: informe o preço de aquisição para compor o custo médio."));
         }
 
         foreach (var leg in cryptoOut)
@@ -164,7 +172,9 @@ public sealed class WeightedAverageAccountingEngine
             if (!proceeds.HasValue)
             {
                 incompleteDisposals++;
-                warnings.Add($"Trade {transaction.Id}: crypto disposal without BRL proceeds.");
+                warnings.Add(FormatOnChainDataGapWarning(
+                    transaction,
+                    "alienação sem valor em BRL (proceeds): informe o preço de venda ou o valor recebido."));
             }
 
             RecordDisposal(
@@ -206,7 +216,9 @@ public sealed class WeightedAverageAccountingEngine
             }
 
             incompleteDisposals++;
-            warnings.Add($"Fee {transaction.Id}: treated as disposal with zero proceeds.");
+            warnings.Add(FormatOnChainDataGapWarning(
+                transaction,
+                "taxa on-chain tratada como alienação com proceeds zero (perda integral do custo alocado)."));
             RecordDisposal(
                 transaction,
                 leg,
@@ -385,6 +397,19 @@ public sealed class WeightedAverageAccountingEngine
         IReadOnlyDictionary<Guid, Asset> assetsById,
         AssetType assetType) =>
         assetsById.TryGetValue(assetId, out var asset) && asset.AssetType == assetType;
+
+    private static string FormatOnChainDataGapWarning(Transaction transaction, string message)
+    {
+        if (transaction.NetworkId is not null)
+        {
+            var hash = string.IsNullOrWhiteSpace(transaction.TransactionHash)
+                ? transaction.Id.ToString()
+                : transaction.TransactionHash;
+            return $"On-chain ({hash}): {message}";
+        }
+
+        return $"Transação {transaction.Id}: {message}";
+    }
 
     private static decimal SumGainLossesForPeriod(
         IReadOnlyList<RealizedGainLoss> gainLosses,

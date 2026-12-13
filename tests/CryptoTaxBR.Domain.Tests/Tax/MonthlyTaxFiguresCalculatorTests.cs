@@ -24,6 +24,26 @@ public sealed class MonthlyTaxFiguresCalculatorTests
     }
 
     [Fact]
+    public void Calculator_fills_in2291_blockchain_base_for_exterior_blockchain_channel()
+    {
+        var lines = new[]
+        {
+            new TaxableDisposalLine(
+                TaxCustodyScope.Exterior,
+                In2291CustodyChannel.Blockchain,
+                12_000m,
+                300m,
+                false),
+        };
+
+        var result = MonthlyTaxFiguresCalculator.Calculate(2026, 8, lines, 0m);
+
+        Assert.Equal(12_000m, result.BaseIn2291BlockchainBrl);
+        Assert.Equal(0m, result.TotalDisposalsNationalBrl);
+        Assert.Equal(12_000m, result.TotalDisposalsExteriorBrl);
+    }
+
+    [Fact]
     public void Calculator_treats_blockchain_scope_as_national_bucket()
     {
         var lines = new[]

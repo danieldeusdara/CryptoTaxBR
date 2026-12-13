@@ -18,6 +18,7 @@ public static class TaxCustodyScopeLabels
         TaxCustodyClassificationSource.WalletScope => "Carteira",
         TaxCustodyClassificationSource.ImportSource => "Importação",
         TaxCustodyClassificationSource.FallbackNational => "Padrão",
+        TaxCustodyClassificationSource.BlockchainExplorerSync => "Sincronização blockchain",
         _ => source.ToString(),
     };
 }

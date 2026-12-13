@@ -50,6 +50,8 @@ public sealed class SyncWalletTransactionsHandler(
                 "A carteira não tem endereços públicos para sincronizar.");
         }
 
+        wallet.ApplyDefaultTaxCustodyScopeForBlockchainSync();
+
         var messages = new List<string>();
         var skipped = 0;
         var prepared = new List<PreparedAddress>();
@@ -182,7 +184,7 @@ public sealed class SyncWalletTransactionsHandler(
                 ImportSourceType.WalletProvider,
                 sourceKey,
                 ParserVersion,
-                accountId: null,
+                accountId: wallet.Id,
                 originalFileName: null,
                 fileHash: null,
                 now);
@@ -252,7 +254,8 @@ public sealed class SyncWalletTransactionsHandler(
                         draft.OccurredAt,
                         now,
                         draft.Status,
-                        draft.Description);
+                        draft.Description,
+                        accountId: wallet.Id);
 
                     if (draft.Leg is { } leg)
                     {
@@ -310,6 +313,12 @@ public sealed class SyncWalletTransactionsHandler(
 
         await wallets.UpdateAsync(wallet, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (domainTransactions.Count > 0)
+        {
+            messages.Add(
+                "Novas transações foram importadas. Recalcule a contabilidade e o resumo mensal fiscal para atualizar alienações e impostos.");
+        }
 
         return Result<SyncWalletTransactionsResponse>.Success(
             new SyncWalletTransactionsResponse(

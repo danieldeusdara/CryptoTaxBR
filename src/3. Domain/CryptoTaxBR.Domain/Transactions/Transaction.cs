@@ -143,7 +143,8 @@ public sealed class Transaction : Entity
         DateTimeOffset occurredAt,
         DateTimeOffset ingestedAt,
         TransactionStatus status,
-        string? description)
+        string? description,
+        Guid? accountId = null)
     {
         if (!Enum.IsDefined(transactionType))
         {
@@ -165,7 +166,7 @@ public sealed class Transaction : Entity
             Guard.Required(ownerId, "OwnerIdRequired", "Owner id is required."),
             Guard.Required(importBatchId, "ImportBatchIdRequired", "Import batch id is required."),
             Guard.Required(sourceRecordId, "SourceRecordIdRequired", "Source record id is required."),
-            accountId: null,
+            accountId,
             Guard.Required(networkId, "NetworkIdRequired", "Network id is required."),
             Guard.Required(externalId, "ExternalIdRequired", "External id is required."),
             Guard.Required(transactionHash, "TransactionHashRequired", "Transaction hash is required."),

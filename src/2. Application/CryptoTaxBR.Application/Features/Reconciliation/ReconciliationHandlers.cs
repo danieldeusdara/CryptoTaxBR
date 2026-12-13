@@ -14,7 +14,8 @@ internal static class TransactionMapper
     public static TransactionSummaryResponse ToSummary(
         Transaction transaction,
         IReadOnlyDictionary<Guid, string> assetSymbols,
-        TaxCustodyClassificationResult? taxCustodyClassification) =>
+        TaxCustodyClassificationResult? taxCustodyClassification,
+        string? importOriginLabel) =>
         new(
             transaction.Id,
             transaction.OccurredAt,
@@ -32,6 +33,7 @@ internal static class TransactionMapper
                     leg.Quantity))
                 .ToList(),
             transaction.Description,
+            importOriginLabel,
             taxCustodyClassification is null
                 ? null
                 : TaxCustodyScopeLabels.ToPortuguese(taxCustodyClassification.Scope),
@@ -188,12 +190,19 @@ public sealed class ListTransactionsHandler(
             items
                 .Select(transaction =>
                 {
+                    ImportBatch? batch = null;
+                    if (transaction.ImportBatchId is Guid batchId)
+                    {
+                        batchesById.TryGetValue(batchId, out batch);
+                    }
+
                     var classification = TransactionTaxCustodyResolver.Classify(
                         transaction,
                         walletsById,
                         batchesById,
                         policy);
-                    return TransactionMapper.ToSummary(transaction, assetSymbols, classification);
+                    var originLabel = TransactionImportOriginLabels.Resolve(transaction, batch);
+                    return TransactionMapper.ToSummary(transaction, assetSymbols, classification, originLabel);
                 })
                 .OrderByDescending(item => item.OccurredAt)
                 .ToList());

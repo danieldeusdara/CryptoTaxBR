@@ -31,6 +31,15 @@ public static class DisposalTaxCustodyClassifier
         }
 
         if (importBatch is not null
+            && policy.BlockchainExplorerImportSourceKeys.Contains(importBatch.SourceKey))
+        {
+            return new TaxCustodyClassificationResult(
+                TaxCustodyScope.Blockchain,
+                TaxCustodyClassificationSource.BlockchainExplorerSync,
+                null);
+        }
+
+        if (importBatch is not null
             && policy.ForeignExchangeImportSourceKeys.Contains(importBatch.SourceKey))
         {
             return new TaxCustodyClassificationResult(
@@ -79,6 +88,12 @@ public static class DisposalTaxCustodyClassifier
         if (wallet is { WalletType: WalletType.Custodial })
         {
             return In2291CustodyChannel.Exchange;
+        }
+
+        if (importBatch is not null
+            && policy.BlockchainExplorerImportSourceKeys.Contains(importBatch.SourceKey))
+        {
+            return In2291CustodyChannel.Blockchain;
         }
 
         if (importBatch is not null

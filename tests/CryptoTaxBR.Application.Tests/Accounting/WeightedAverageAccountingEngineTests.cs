@@ -46,6 +46,46 @@ public sealed class WeightedAverageAccountingEngineTests
     }
 
     [Fact]
+    public void On_chain_deposit_emits_portuguese_cost_warning()
+    {
+        var ownerId = Guid.NewGuid();
+        var ethId = Guid.NewGuid();
+        var assets = new Dictionary<Guid, Asset>
+        {
+            [ethId] = CreateExchange(ethId, "ETH"),
+        };
+
+        var deposit = Transaction.CreateFromBlockchain(
+            Guid.NewGuid(),
+            ownerId,
+            Guid.NewGuid(),
+            "fp",
+            Guid.NewGuid(),
+            "ext",
+            "0xdeposit",
+            eventIndex: 0,
+            TransactionType.Deposit,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow,
+            TransactionStatus.Normalized,
+            description: null);
+        deposit.AddLeg(Guid.NewGuid(), ethId, LegDirection.In, 1m);
+
+        var engine = new WeightedAverageAccountingEngine();
+        var result = engine.Calculate(
+            ownerId,
+            Guid.NewGuid(),
+            [deposit],
+            assets,
+            null,
+            null,
+            DateTimeOffset.UtcNow);
+
+        Assert.Contains(result.Warnings, warning => warning.Contains("0xdeposit", StringComparison.Ordinal));
+        Assert.Contains(result.Warnings, warning => warning.Contains("custo de aquisição", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Own_transfer_is_skipped()
     {
         var ownerId = Guid.NewGuid();

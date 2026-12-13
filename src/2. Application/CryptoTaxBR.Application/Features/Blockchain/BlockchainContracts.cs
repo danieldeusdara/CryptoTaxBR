@@ -26,19 +26,26 @@ public static class BlockchainNetworks
 
 public static class BlockchainSourceKeys
 {
-    public const string EtherscanEthereumMainnet = "etherscan-ethereum-mainnet";
+    public const string EtherscanEthereumMainnet =
+        CryptoTaxBR.Domain.Tax.BlockchainExplorerImportSourceKeys.EtherscanEthereumMainnet;
 
-    public const string HeliusSolanaMainnet = "helius-solana-mainnet";
+    public const string HeliusSolanaMainnet =
+        CryptoTaxBR.Domain.Tax.BlockchainExplorerImportSourceKeys.HeliusSolanaMainnet;
 
-    public const string BlockstreamBitcoinMainnet = "blockstream-bitcoin-mainnet";
+    public const string BlockstreamBitcoinMainnet =
+        CryptoTaxBR.Domain.Tax.BlockchainExplorerImportSourceKeys.BlockstreamBitcoinMainnet;
 
-    public const string EtherscanPolygonMainnet = "etherscan-polygon-mainnet";
+    public const string EtherscanPolygonMainnet =
+        CryptoTaxBR.Domain.Tax.BlockchainExplorerImportSourceKeys.EtherscanPolygonMainnet;
 
-    public const string EtherscanArbitrumMainnet = "etherscan-arbitrum-mainnet";
+    public const string EtherscanArbitrumMainnet =
+        CryptoTaxBR.Domain.Tax.BlockchainExplorerImportSourceKeys.EtherscanArbitrumMainnet;
 
-    public const string EtherscanAvalancheMainnet = "etherscan-avalanche-mainnet";
+    public const string EtherscanAvalancheMainnet =
+        CryptoTaxBR.Domain.Tax.BlockchainExplorerImportSourceKeys.EtherscanAvalancheMainnet;
 
-    public const string NearBlocksNearMainnet = "nearblocks-near-mainnet";
+    public const string NearBlocksNearMainnet =
+        CryptoTaxBR.Domain.Tax.BlockchainExplorerImportSourceKeys.NearBlocksNearMainnet;
 
     public static string ForNetworkKey(string networkKey) =>
         networkKey switch

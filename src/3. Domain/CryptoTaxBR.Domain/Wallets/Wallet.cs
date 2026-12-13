@@ -97,6 +97,17 @@ public sealed class Wallet : Entity
         TaxCustodyScope = taxCustodyScope;
     }
 
+    /// <summary>
+    /// Carteiras sincronizadas com explorer público devem ser tratadas como autocustódia (Nacional).
+    /// </summary>
+    public void ApplyDefaultTaxCustodyScopeForBlockchainSync()
+    {
+        if (TaxCustodyScope is TaxCustodyScope.Unspecified)
+        {
+            TaxCustodyScope = TaxCustodyScope.Blockchain;
+        }
+    }
+
     public WalletAddress AddAddress(
         Guid addressId,
         Network network,

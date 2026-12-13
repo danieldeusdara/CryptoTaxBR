@@ -3,6 +3,7 @@ using CryptoTaxBR.Application.Abstractions.Persistence;
 using CryptoTaxBR.Application.Features.Blockchain;
 using CryptoTaxBR.Domain.Assets;
 using CryptoTaxBR.Domain.Imports;
+using CryptoTaxBR.Domain.Tax;
 using CryptoTaxBR.Domain.Networks;
 using CryptoTaxBR.Domain.Transactions;
 using CryptoTaxBR.Domain.Wallets;
@@ -61,6 +62,8 @@ public sealed class SyncWalletTransactionsHandlerTests
         Assert.Equal(TransactionType.Deposit, transaction.TransactionType);
         Assert.Equal("0xabc", transaction.TransactionHash);
         Assert.Equal(ethereum.Id, transaction.NetworkId);
+        Assert.Equal(wallet.Id, transaction.AccountId);
+        Assert.Equal(TaxCustodyScope.Blockchain, wallet.TaxCustodyScope);
         var leg = Assert.Single(transaction.Legs);
         Assert.Equal(LegDirection.In, leg.Direction);
         Assert.Equal(1m, leg.Quantity);
