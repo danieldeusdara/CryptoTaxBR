@@ -203,6 +203,93 @@ h1:focus {
     white-space: nowrap;
 }
 
+.report-summary .doc-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    align-items: flex-start;
+}
+
+.report-summary .doc-generate {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.45rem;
+}
+
+.report-summary .doc-id {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-family: ui-monospace, monospace;
+}
+
+.fiscal-preview-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 40;
+}
+
+.fiscal-preview-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 50;
+    margin: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    padding: 0;
+    max-width: 32rem;
+    width: calc(100% - 2rem);
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+    background: #fff;
+}
+
+.fiscal-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.fiscal-preview-header h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.fiscal-preview-close {
+    border: none;
+    background: transparent;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    color: #475569;
+}
+
+.fiscal-preview-body {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.fiscal-preview-body dt {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 0.5rem;
+}
+
+.fiscal-preview-body dd {
+    margin: 0.15rem 0 0;
+    font-size: 0.9rem;
+}
+
+.fiscal-preview-footer {
+    padding: 0.75rem 1rem;
+    border-top: 1px solid #e2e8f0;
+    text-align: right;
+}
+
 .imports-page .row-invalid td {
     background: #fef2f2;
 }

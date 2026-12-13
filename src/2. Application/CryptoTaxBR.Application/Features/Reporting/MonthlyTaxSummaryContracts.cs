@@ -25,7 +25,9 @@ public sealed record MonthlyTaxSummaryResponse(
     string? GcapDocumentId,
     string? DarfDocumentId,
     DateTimeOffset? CalculatedAt,
-    DateTimeOffset? DeliveredAt);
+    DateTimeOffset? DeliveredAt,
+    bool CanGenerateNationalFiscalDocuments,
+    bool CanGenerateDeCriptoReport);
 
 public sealed record ListMonthlyTaxSummariesQuery(Guid OwnerId);
 

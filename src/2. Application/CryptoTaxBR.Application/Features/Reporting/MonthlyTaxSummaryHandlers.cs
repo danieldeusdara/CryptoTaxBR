@@ -1,6 +1,7 @@
 using CryptoTaxBR.Application.Abstractions.Persistence;
 using CryptoTaxBR.Application.Common;
 using CryptoTaxBR.Domain.Reporting;
+using CryptoTaxBR.Domain.Reporting.FiscalDocuments;
 
 namespace CryptoTaxBR.Application.Features.Reporting;
 
@@ -30,7 +31,9 @@ internal static class MonthlyTaxSummaryMapper
             summary.GcapDocumentId,
             summary.DarfDocumentId,
             summary.CalculatedAt,
-            summary.DeliveredAt);
+            summary.DeliveredAt,
+            MonthlyTaxSummaryFiscalDocumentRules.CanGenerateNationalTaxDocuments(summary),
+            MonthlyTaxSummaryFiscalDocumentRules.CanGenerateDeCriptoReport(summary));
 }
 
 public sealed class ListMonthlyTaxSummariesHandler(IMonthlyTaxSummaryRepository summaries)

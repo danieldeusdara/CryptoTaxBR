@@ -1,6 +1,9 @@
 @page "/resumo"
 @inject ListMonthlyTaxSummariesHandler ListSummaries
 @inject CalculateMonthlyTaxSummariesHandler CalculateSummaries
+@inject GenerateGcapHandler GenerateGcap
+@inject GenerateDarfHandler GenerateDarf
+@inject GenerateDeCriptoHandler GenerateDeCripto
 @inject ActiveOwnerState ActiveOwner
 
 <PageTitle>Resumo mensal</PageTitle>
@@ -61,8 +64,36 @@
                         <td>@FormatPeriod(row)</td>
                         <td>@FormatStatus(row.Status)</td>
                         <td>@FormatDate(row.CalculatedAt)</td>
-                        <td>@(row.GcapDocumentId ?? "—")</td>
-                        <td>@(row.DarfDocumentId ?? "—")</td>
+                        <td>
+                            <div class="doc-cell">
+                                <button type="button"
+                                        class="doc-generate"
+                                        disabled="@(busy || !row.CanGenerateNationalFiscalDocuments)"
+                                        title="@NationalDocTitle(row)"
+                                        @onclick="() => GenerateGcapAsync(row)">
+                                    Gerar GCAP
+                                </button>
+                                @if (!string.IsNullOrEmpty(row.GcapDocumentId))
+                                {
+                                    <span class="doc-id" title="ID do último GCAP gerado">@ShortId(row.GcapDocumentId)</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <div class="doc-cell">
+                                <button type="button"
+                                        class="doc-generate"
+                                        disabled="@(busy || !row.CanGenerateNationalFiscalDocuments)"
+                                        title="@NationalDocTitle(row)"
+                                        @onclick="() => GenerateDarfAsync(row)">
+                                    Gerar DARF
+                                </button>
+                                @if (!string.IsNullOrEmpty(row.DarfDocumentId))
+                                {
+                                    <span class="doc-id" title="ID do último DARF gerado">@ShortId(row.DarfDocumentId)</span>
+                                }
+                            </div>
+                        </td>
                         <td>@FormatMoney(row.TotalDisposalsNationalBrl)</td>
                         <td>@row.TransactionCountNational</td>
                         <td>@FormatMoney(row.TotalFeesNationalBrl)</td>
@@ -82,8 +113,7 @@
                     <th>Período</th>
                     <th>Status</th>
                     <th>Data</th>
-                    <th>GCAP</th>
-                    <th>DARF</th>
+                    <th>DeCripto</th>
                     <th>Vlr total alienações</th>
                     <th>Nº transações</th>
                     <th>Fee</th>
@@ -101,8 +131,15 @@
                         <td>@FormatPeriod(row)</td>
                         <td>@FormatStatus(row.Status)</td>
                         <td>@FormatDate(row.CalculatedAt)</td>
-                        <td>@(row.GcapDocumentId ?? "—")</td>
-                        <td>@(row.DarfDocumentId ?? "—")</td>
+                        <td>
+                            <button type="button"
+                                    class="doc-generate"
+                                    disabled="@(busy || !row.CanGenerateDeCriptoReport)"
+                                    title="@DeCriptoTitle(row)"
+                                    @onclick="() => GenerateDeCriptoAsync(row)">
+                                Gerar DeCripto
+                            </button>
+                        </td>
                         <td>@FormatMoney(row.TotalDisposalsExteriorBrl)</td>
                         <td>@row.TransactionCountExterior</td>
                         <td>@FormatMoney(row.TotalFeesExteriorBrl)</td>
@@ -115,6 +152,27 @@
                 }
             </tbody>
         </table>
+    }
+
+    @if (previewOpen)
+    {
+        <dialog class="fiscal-preview-dialog" open>
+            <header class="fiscal-preview-header">
+                <h2>@previewTitle</h2>
+                <button type="button" class="fiscal-preview-close" @onclick="ClosePreview" aria-label="Fechar">×</button>
+            </header>
+            <dl class="fiscal-preview-body">
+                @foreach (var line in previewLines)
+                {
+                    <dt>@line.Label</dt>
+                    <dd>@line.Value</dd>
+                }
+            </dl>
+            <footer class="fiscal-preview-footer">
+                <button type="button" @onclick="ClosePreview">Fechar</button>
+            </footer>
+        </dialog>
+        <div class="fiscal-preview-backdrop" @onclick="ClosePreview"></div>
     }
 </main>
 
@@ -130,6 +188,10 @@
     private string? statusMessage;
     private bool statusOk;
     private bool busy;
+
+    private bool previewOpen;
+    private string previewTitle = "";
+    private IReadOnlyList<FiscalDocumentPreviewLine> previewLines = [];
 
     private IReadOnlyList<MonthlyTaxSummaryResponse> Rows => persisted;
 
@@ -216,6 +278,101 @@
             busy = false;
         }
     }
+
+    private async Task GenerateGcapAsync(MonthlyTaxSummaryResponse row)
+    {
+        await GenerateDocumentAsync(
+            row,
+            async (ownerId, command) => await GenerateGcap.HandleAsync(command, CancellationToken.None),
+            response => ("GCAP — pré-visualização", response.Preview),
+            reloadAfter: true);
+    }
+
+    private async Task GenerateDarfAsync(MonthlyTaxSummaryResponse row)
+    {
+        await GenerateDocumentAsync(
+            row,
+            async (ownerId, command) => await GenerateDarf.HandleAsync(command, CancellationToken.None),
+            response => ("DARF — pré-visualização", response.Preview),
+            reloadAfter: true);
+    }
+
+    private async Task GenerateDeCriptoAsync(MonthlyTaxSummaryResponse row)
+    {
+        await GenerateDocumentAsync(
+            row,
+            async (ownerId, command) => await GenerateDeCripto.HandleAsync(command, CancellationToken.None),
+            response => ("DeCripto — pré-visualização", response.Preview),
+            reloadAfter: false);
+    }
+
+    private async Task GenerateDocumentAsync<T>(
+        MonthlyTaxSummaryResponse row,
+        Func<Guid, GenerateFiscalDocumentCommand, Task<Result<T>>> invoke,
+        Func<T, (string Title, IReadOnlyList<FiscalDocumentPreviewLine> Lines)> mapPreview,
+        bool reloadAfter)
+    {
+        busy = true;
+        try
+        {
+            if (ActiveOwner.OwnerId is not Guid ownerId)
+            {
+                SetStatus("Cadastre um titular em Carteiras.", false);
+                return;
+            }
+
+            var command = new GenerateFiscalDocumentCommand(ownerId, row.Year, row.Month);
+            var result = await invoke(ownerId, command);
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            var (title, lines) = mapPreview(result.Value!);
+            OpenPreview(title, lines);
+            SetStatus($"{title} gerada para {FormatPeriod(row)}.", true);
+
+            if (reloadAfter)
+            {
+                await LoadAsync();
+            }
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void OpenPreview(string title, IReadOnlyList<FiscalDocumentPreviewLine> lines)
+    {
+        previewTitle = title;
+        previewLines = lines;
+        previewOpen = true;
+    }
+
+    private void ClosePreview()
+    {
+        previewOpen = false;
+        previewLines = [];
+    }
+
+    private static string NationalDocTitle(MonthlyTaxSummaryResponse row) =>
+        row.CanGenerateNationalFiscalDocuments
+            ? "Gerar documento estruturado (nacional com IR devido)"
+            : "Disponível quando o resumo estiver calculado e houver IR nacional devido";
+
+    private static string DeCriptoTitle(MonthlyTaxSummaryResponse row) =>
+        row.CanGenerateDeCriptoReport
+            ? "Gerar conteúdo DeCripto (IN 2291)"
+            : "Disponível a partir de 07/2026 com bases IN 2291 apuradas";
+
+    private static string ShortId(string id) =>
+        id.Length > 8 ? id[..8] + "…" : id;
 
     private static string FormatPeriod(MonthlyTaxSummaryResponse row) =>
         $"{row.Month:00}/{row.Year}";

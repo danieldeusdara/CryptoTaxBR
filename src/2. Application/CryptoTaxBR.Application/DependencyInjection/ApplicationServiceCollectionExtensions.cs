@@ -40,6 +40,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ListMonthlyTaxSummariesHandler>();
         services.AddScoped<CalculateMonthlyTaxSummariesHandler>();
         services.AddScoped<RecalculateMonthlyTaxSummaryHandler>();
+        services.AddScoped<GenerateGcapHandler>();
+        services.AddScoped<GenerateDarfHandler>();
+        services.AddScoped<GenerateDeCriptoHandler>();
 
         services.AddScoped<UploadCsvHandler>();
         services.AddScoped<GetImportPreviewHandler>();
