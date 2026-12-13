@@ -46,6 +46,22 @@ public static class InfrastructureServiceCollectionExtensions
             .RemoveAllLoggers();
         services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<EtherscanExplorerClient>());
 
+        services.Configure<PolygonscanOptions>(configuration.GetSection(PolygonscanOptions.SectionName));
+        services.AddHttpClient<PolygonExplorerClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<PolygonExplorerClient>());
+
+        services.Configure<ArbitrumscanOptions>(configuration.GetSection(ArbitrumscanOptions.SectionName));
+        services.AddHttpClient<ArbitrumExplorerClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<ArbitrumExplorerClient>());
+
         services.Configure<HeliusOptions>(configuration.GetSection(HeliusOptions.SectionName));
         services.AddHttpClient<HeliusExplorerClient>(client =>
             {

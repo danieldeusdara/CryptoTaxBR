@@ -10,6 +10,8 @@ internal sealed class ChainAssetResolver(IAssetRepository assets, TimeProvider t
         network.NetworkKey.Value switch
         {
             BlockchainNetworks.EthereumMainnet => "explorer:etherscan",
+            BlockchainNetworks.PolygonMainnet => "explorer:polygonscan",
+            BlockchainNetworks.ArbitrumMainnet => "explorer:arbiscan",
             BlockchainNetworks.SolanaMainnet => "explorer:helius",
             BlockchainNetworks.BitcoinMainnet => "explorer:blockstream",
             _ => "explorer:blockchain",

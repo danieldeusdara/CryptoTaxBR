@@ -426,6 +426,8 @@ public sealed class BlockchainTransactionNormalizer
         networkKey switch
         {
             BlockchainNetworks.EthereumMainnet => "Ethereum",
+            BlockchainNetworks.PolygonMainnet => "Polygon",
+            BlockchainNetworks.ArbitrumMainnet => "Arbitrum",
             BlockchainNetworks.SolanaMainnet => "Solana",
             BlockchainNetworks.BitcoinMainnet => "Bitcoin",
             _ => networkKey,
@@ -435,6 +437,8 @@ public sealed class BlockchainTransactionNormalizer
         networkKey switch
         {
             BlockchainNetworks.EthereumMainnet => "Taxa de rede Ethereum.",
+            BlockchainNetworks.PolygonMainnet => "Taxa de rede Polygon.",
+            BlockchainNetworks.ArbitrumMainnet => "Taxa de rede Arbitrum.",
             BlockchainNetworks.SolanaMainnet => "Taxa de rede Solana.",
             BlockchainNetworks.BitcoinMainnet => "Taxa de rede Bitcoin.",
             _ => "Taxa de rede.",

@@ -20,8 +20,14 @@ public sealed record EtherscanPage(
 /// </summary>
 public static class EtherscanResponseReader
 {
-    public static EtherscanPage Read(string json, ExplorerMovementKind kind)
+    private static readonly EtherscanNativeAsset DefaultNative = new("eth", "ETH", "Ether");
+
+    public static EtherscanPage Read(
+        string json,
+        ExplorerMovementKind kind,
+        EtherscanNativeAsset? nativeAsset = null)
     {
+        nativeAsset ??= DefaultNative;
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         if (!root.TryGetProperty("result", out var result))
@@ -55,13 +61,16 @@ public static class EtherscanResponseReader
         var transactions = new List<ExplorerRawTransaction>();
         foreach (var item in result.EnumerateArray())
         {
-            transactions.Add(Map(item, kind));
+            transactions.Add(Map(item, kind, nativeAsset));
         }
 
         return new EtherscanPage(transactions, null);
     }
 
-    private static ExplorerRawTransaction Map(JsonElement item, ExplorerMovementKind kind)
+    private static ExplorerRawTransaction Map(
+        JsonElement item,
+        ExplorerMovementKind kind,
+        EtherscanNativeAsset nativeAsset)
     {
         var hash = RequiredString(item, "hash").ToLowerInvariant();
         var blockNumber = RequiredInt64(item, "blockNumber");
@@ -81,9 +90,9 @@ public static class EtherscanResponseReader
                 from,
                 to,
                 ExplorerMovementKind.Native,
-                NativeAssetIdentifier: "eth",
-                AssetSymbol: "ETH",
-                AssetName: "Ether",
+                NativeAssetIdentifier: nativeAsset.Identifier,
+                AssetSymbol: nativeAsset.Symbol,
+                AssetName: nativeAsset.Name,
                 OptionalString(item, "value"),
                 ValueDecimals: 18,
                 fee,
