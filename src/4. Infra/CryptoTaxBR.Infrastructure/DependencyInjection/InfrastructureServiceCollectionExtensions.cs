@@ -1,5 +1,7 @@
+using CryptoTaxBR.Application.Abstractions.Blockchain;
 using CryptoTaxBR.Application.Abstractions.Imports;
 using CryptoTaxBR.Application.Abstractions.Persistence;
+using CryptoTaxBR.Infrastructure.Blockchain;
 using CryptoTaxBR.Infrastructure.Importers;
 using CryptoTaxBR.Infrastructure.Persistence;
 using CryptoTaxBR.Infrastructure.Persistence.Repositories;
@@ -35,6 +37,14 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IExchangeCsvImporter, BinanceSpotTradeImporter>();
         services.AddScoped<IExchangeCsvImporterResolver, ExchangeCsvImporterResolver>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.Configure<EtherscanOptions>(configuration.GetSection(EtherscanOptions.SectionName));
+        services.AddHttpClient<EtherscanExplorerClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IBlockchainExplorerClient>(sp => sp.GetRequiredService<EtherscanExplorerClient>());
 
         return services;
     }

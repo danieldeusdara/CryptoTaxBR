@@ -30,6 +30,53 @@ public sealed class TransactionTests
     }
 
     [Fact]
+    public void Blockchain_transaction_keeps_hash_and_network()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var networkId = Guid.NewGuid();
+        var transaction = Transaction.CreateFromBlockchain(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            sourceRecordId: "source-1",
+            networkId,
+            externalId: "external-1",
+            transactionHash: "0xabc",
+            eventIndex: 2,
+            TransactionType.Deposit,
+            now,
+            now,
+            TransactionStatus.Normalized,
+            description: "ethereum");
+
+        Assert.Equal(networkId, transaction.NetworkId);
+        Assert.Equal("0xabc", transaction.TransactionHash);
+        Assert.Equal(2, transaction.EventIndex);
+        Assert.Equal("source-1", transaction.SourceRecordId);
+    }
+
+    [Fact]
+    public void Blockchain_transaction_rejects_negative_event_index()
+    {
+        var now = DateTimeOffset.UtcNow;
+        Assert.Throws<Domain.Common.DomainException>(() =>
+            Transaction.CreateFromBlockchain(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "source",
+                Guid.NewGuid(),
+                "external",
+                "0xabc",
+                eventIndex: -1,
+                TransactionType.Deposit,
+                now,
+                now,
+                TransactionStatus.Normalized,
+                description: null));
+    }
+
+    [Fact]
     public void Leg_rejects_non_positive_quantity()
     {
         Assert.Throws<Domain.Common.DomainException>(() =>

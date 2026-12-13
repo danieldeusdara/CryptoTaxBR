@@ -130,6 +130,55 @@ public sealed class Transaction : Entity
             version: 1);
     }
 
+    public static Transaction CreateFromBlockchain(
+        Guid id,
+        Guid ownerId,
+        Guid importBatchId,
+        string sourceRecordId,
+        Guid networkId,
+        string externalId,
+        string transactionHash,
+        int? eventIndex,
+        TransactionType transactionType,
+        DateTimeOffset occurredAt,
+        DateTimeOffset ingestedAt,
+        TransactionStatus status,
+        string? description)
+    {
+        if (!Enum.IsDefined(transactionType))
+        {
+            throw new DomainException("TransactionTypeInvalid", "Transaction type is invalid.");
+        }
+
+        if (!Enum.IsDefined(status))
+        {
+            throw new DomainException("TransactionStatusInvalid", "Transaction status is invalid.");
+        }
+
+        if (eventIndex is < 0)
+        {
+            throw new DomainException("EventIndexInvalid", "Event index cannot be negative.");
+        }
+
+        return new Transaction(
+            id,
+            Guard.Required(ownerId, "OwnerIdRequired", "Owner id is required."),
+            Guard.Required(importBatchId, "ImportBatchIdRequired", "Import batch id is required."),
+            Guard.Required(sourceRecordId, "SourceRecordIdRequired", "Source record id is required."),
+            accountId: null,
+            Guard.Required(networkId, "NetworkIdRequired", "Network id is required."),
+            Guard.Required(externalId, "ExternalIdRequired", "External id is required."),
+            Guard.Required(transactionHash, "TransactionHashRequired", "Transaction hash is required."),
+            eventIndex,
+            transactionType,
+            Guard.Required(occurredAt, "OccurredAtRequired", "Occurred at is required."),
+            sourceTimestamp: occurredAt,
+            Guard.Required(ingestedAt, "IngestedAtRequired", "Ingested at is required."),
+            status,
+            Guard.Optional(description),
+            version: 1);
+    }
+
     public TransactionLeg AddLeg(
         Guid legId,
         Guid assetId,

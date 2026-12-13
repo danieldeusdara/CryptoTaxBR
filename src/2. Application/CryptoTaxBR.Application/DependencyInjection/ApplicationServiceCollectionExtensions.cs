@@ -1,5 +1,6 @@
 using CryptoTaxBR.Application.Features.Accounting;
 using CryptoTaxBR.Application.Features.Assets;
+using CryptoTaxBR.Application.Features.Blockchain;
 using CryptoTaxBR.Application.Features.Imports;
 using CryptoTaxBR.Application.Features.Networks;
 using CryptoTaxBR.Application.Features.Owners;
@@ -48,6 +49,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetImportPreviewHandler>();
         services.AddScoped<CommitImportHandler>();
         services.AddScoped<CommitImportAndNormalizeHandler>();
+
+        services.AddScoped<SyncWalletTransactionsHandler>();
 
         services.AddScoped<ReconcileOwnTransfersHandler>();
         services.AddScoped<ListTransactionsHandler>();

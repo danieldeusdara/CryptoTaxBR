@@ -2,6 +2,7 @@
 @inject ListWalletsHandler ListWallets
 @inject CreateWalletHandler CreateWallet
 @inject UpdateWalletHandler UpdateWallet
+@inject SyncWalletTransactionsHandler SyncWallet
 @inject CreateOwnerProfileHandler CreateOwner
 @inject ListNetworksHandler ListNetworks
 @inject ActiveOwnerState ActiveOwner
@@ -52,13 +53,14 @@
                 <th>Ativa</th>
                 <th>Escopo fiscal</th>
                 <th>Endereços</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
             @if (wallets.Count == 0)
             {
                 <tr>
-                    <td colspan="7">Nenhuma carteira listada.</td>
+                    <td colspan="8">Nenhuma carteira listada.</td>
                 </tr>
             }
             else
@@ -95,9 +97,22 @@
                             {
                                 @foreach (var address in wallet.Addresses)
                                 {
-                                    <div>@address.Address</div>
+                                    <div>
+                                        @address.Address
+                                        @if (address.LastSyncedAt is not null)
+                                        {
+                                            <div class="hint">Sincronizado @address.LastSyncedAt.Value.LocalDateTime.ToString("g")</div>
+                                        }
+                                    </div>
                                 }
                             }
+                        </td>
+                        <td>
+                            <button type="button"
+                                    disabled="@busy"
+                                    @onclick="() => SyncWalletAsync(wallet)">
+                                Sincronizar
+                            </button>
                         </td>
                     </tr>
                 }
@@ -409,6 +424,47 @@
             }
 
             SetStatus($"Escopo fiscal de \"{wallet.Name}\" atualizado.", true);
+            await LoadWalletsAsync();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SyncWalletAsync(WalletResponse wallet)
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            SetStatus("Cadastre um titular antes de sincronizar.", false);
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await SyncWallet.HandleAsync(
+                new SyncWalletTransactionsCommand(ownerId, wallet.Id),
+                CancellationToken.None);
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            var value = result.Value!;
+            var detail =
+                $"Sincronização de \"{wallet.Name}\": {value.TransactionsCreated} transações, {value.Duplicates} duplicatas, {value.NeedsReview} para revisão.";
+            if (value.Messages.Count > 0)
+            {
+                detail = detail + " " + string.Join(' ', value.Messages);
+            }
+
+            SetStatus(detail, true);
             await LoadWalletsAsync();
         }
         catch (Exception exception)
