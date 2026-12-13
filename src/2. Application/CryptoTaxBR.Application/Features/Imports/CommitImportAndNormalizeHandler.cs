@@ -118,6 +118,7 @@ public sealed class CommitImportAndNormalizeHandler(
                     asset.Id,
                     legDraft.Direction,
                     legDraft.Quantity,
+                    valueBrl: null,
                     ValuationStatus.Unknown,
                     legDraft.Notes);
             }

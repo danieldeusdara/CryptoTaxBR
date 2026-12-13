@@ -22,14 +22,14 @@ public sealed class WeightedAverageAccountingEngineTests
         var buy = CreateTrade(
             ownerId,
             new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
-            spends: [(brlId, 100m)],
-            buys: [(btcId, 1m)]);
+            spends: [(brlId, 100m, null)],
+            buys: [(btcId, 1m, null)]);
 
         var sell = CreateTrade(
             ownerId,
             new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero),
-            spends: [(btcId, 1m)],
-            buys: [(brlId, 150m)]);
+            spends: [(btcId, 1m, null)],
+            buys: [(brlId, 150m, null)]);
 
         var engine = new WeightedAverageAccountingEngine();
         var result = engine.Calculate(
@@ -86,6 +86,104 @@ public sealed class WeightedAverageAccountingEngineTests
     }
 
     [Fact]
+    public void Crypto_to_crypto_swap_with_brl_proceeds_allocates_same_acquisition_cost()
+    {
+        var ownerId = Guid.NewGuid();
+        var brlId = Guid.NewGuid();
+        var btcId = Guid.NewGuid();
+        var ethId = Guid.NewGuid();
+        var assets = new Dictionary<Guid, Asset>
+        {
+            [brlId] = CreateFiat(brlId, "BRL"),
+            [btcId] = CreateExchange(btcId, "BTC"),
+            [ethId] = CreateExchange(ethId, "ETH"),
+        };
+
+        var buy = CreateTrade(
+            ownerId,
+            new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            spends: [(brlId, 100m, null)],
+            buys: [(btcId, 1m, null)]);
+
+        var swapProceedsBrl = 150m;
+        var swap = CreateTrade(
+            ownerId,
+            new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero),
+            spends: [(btcId, 1m, swapProceedsBrl)],
+            buys: [(ethId, 10m, null)]);
+
+        var engine = new WeightedAverageAccountingEngine();
+        var result = engine.Calculate(
+            ownerId,
+            Guid.NewGuid(),
+            [buy, swap],
+            assets,
+            null,
+            null,
+            DateTimeOffset.UtcNow);
+
+        Assert.Single(result.Disposals);
+        var disposal = result.Disposals.Single();
+        Assert.Equal(DisposalCalculationStatus.Complete, disposal.CalculationStatus);
+        Assert.Equal(swapProceedsBrl, disposal.ProceedsBrl);
+        Assert.Equal(50m, result.GainLosses.Single().RealizedResultBrl);
+        Assert.Equal(0, result.IncompleteDisposalCount);
+
+        var ethPool = result.Lots.Single(lot => lot.AssetId == ethId);
+        Assert.Equal(swapProceedsBrl, ethPool.CostBasisBrl);
+    }
+
+    [Fact]
+    public void Crypto_to_crypto_swap_without_brl_is_incomplete_with_portuguese_warning()
+    {
+        var ownerId = Guid.NewGuid();
+        var brlId = Guid.NewGuid();
+        var btcId = Guid.NewGuid();
+        var ethId = Guid.NewGuid();
+        var assets = new Dictionary<Guid, Asset>
+        {
+            [brlId] = CreateFiat(brlId, "BRL"),
+            [btcId] = CreateExchange(btcId, "BTC"),
+            [ethId] = CreateExchange(ethId, "ETH"),
+        };
+
+        var buy = CreateTrade(
+            ownerId,
+            new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            spends: [(brlId, 100m, null)],
+            buys: [(btcId, 1m, null)]);
+
+        var swap = CreateTrade(
+            ownerId,
+            new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero),
+            spends: [(btcId, 1m, null)],
+            buys: [(ethId, 10m, null)]);
+
+        var engine = new WeightedAverageAccountingEngine();
+        var result = engine.Calculate(
+            ownerId,
+            Guid.NewGuid(),
+            [buy, swap],
+            assets,
+            null,
+            null,
+            DateTimeOffset.UtcNow);
+
+        Assert.Contains(
+            result.Warnings,
+            w => w.Contains("swap/DeFi sem valor em BRL", StringComparison.Ordinal));
+        Assert.Equal(DisposalCalculationStatus.Incomplete, result.Disposals.Single().CalculationStatus);
+        Assert.Equal(1, result.IncompleteDisposalCount);
+        Assert.Equal(DisposalCalculationStatus.NeedsReview, result.Run.Status);
+    }
+
+    [Fact]
+    public void Fiat_crypto_trade_unchanged_after_swap_support()
+    {
+        Buy_and_sell_generates_realized_gain();
+    }
+
+    [Fact]
     public void Own_transfer_is_skipped()
     {
         var ownerId = Guid.NewGuid();
@@ -136,8 +234,8 @@ public sealed class WeightedAverageAccountingEngineTests
     private static Transaction CreateTrade(
         Guid ownerId,
         DateTimeOffset occurredAt,
-        (Guid AssetId, decimal Qty)[] spends,
-        (Guid AssetId, decimal Qty)[] buys)
+        (Guid AssetId, decimal Qty, decimal? ValueBrl)[] spends,
+        (Guid AssetId, decimal Qty, decimal? ValueBrl)[] buys)
     {
         var transaction = Transaction.CreateFromImport(
             Guid.NewGuid(),
@@ -153,12 +251,12 @@ public sealed class WeightedAverageAccountingEngineTests
 
         foreach (var leg in spends)
         {
-            transaction.AddLeg(Guid.NewGuid(), leg.AssetId, LegDirection.Out, leg.Qty);
+            transaction.AddLeg(Guid.NewGuid(), leg.AssetId, LegDirection.Out, leg.Qty, leg.ValueBrl);
         }
 
         foreach (var leg in buys)
         {
-            transaction.AddLeg(Guid.NewGuid(), leg.AssetId, LegDirection.In, leg.Qty);
+            transaction.AddLeg(Guid.NewGuid(), leg.AssetId, LegDirection.In, leg.Qty, leg.ValueBrl);
         }
 
         return transaction;

@@ -265,6 +265,7 @@ public sealed class SyncWalletTransactionsHandler(
                             asset.Id,
                             leg.Direction,
                             leg.Quantity,
+                            valueBrl: null,
                             ValuationStatus.Unknown,
                             leg.Notes);
                     }

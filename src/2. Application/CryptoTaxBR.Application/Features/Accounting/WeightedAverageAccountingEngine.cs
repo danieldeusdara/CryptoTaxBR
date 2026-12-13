@@ -149,21 +149,52 @@ public sealed class WeightedAverageAccountingEngine
         var fiatIn = SumLegs(transaction, LegDirection.In, assetsById, AssetType.Fiat);
         var cryptoIn = ListCryptoLegs(transaction, LegDirection.In, assetsById);
         var cryptoOut = ListCryptoLegs(transaction, LegDirection.Out, assetsById);
+        var isPureCryptoSwap = cryptoIn.Count > 0
+                               && cryptoOut.Count > 0
+                               && fiatOut == 0m
+                               && fiatIn == 0m;
+        var swapTotalProceedsBrl = isPureCryptoSwap
+            ? ResolveSwapTotalProceedsBrl(cryptoOut, cryptoIn)
+            : null;
 
         if (cryptoIn.Count > 0 && fiatOut > 0m)
         {
             AllocateAcquisitionCost(cryptoIn, fiatOut, transaction, run, pools, lots, calculatedAt);
         }
+        else if (isPureCryptoSwap && swapTotalProceedsBrl.HasValue)
+        {
+            AllocateAcquisitionCost(
+                cryptoIn,
+                swapTotalProceedsBrl.Value,
+                transaction,
+                run,
+                pools,
+                lots,
+                calculatedAt);
+        }
         else if (cryptoIn.Count > 0 && fiatOut == 0m)
         {
-            warnings.Add(FormatOnChainDataGapWarning(
-                transaction,
-                "compra sem custo em BRL: informe o preço de aquisição para compor o custo médio."));
+            if (isPureCryptoSwap)
+            {
+                warnings.Add(FormatOnChainDataGapWarning(
+                    transaction,
+                    "swap/DeFi sem valor em BRL: alienação incompleta e custo de aquisição do ativo recebido não definido."));
+            }
+            else
+            {
+                warnings.Add(FormatOnChainDataGapWarning(
+                    transaction,
+                    "compra sem custo em BRL: informe o preço de aquisição para compor o custo médio."));
+            }
         }
 
         foreach (var leg in cryptoOut)
         {
-            var proceeds = AllocateProceedsForLeg(leg, cryptoOut, fiatIn);
+            var proceeds = fiatIn > 0m
+                ? AllocateProceedsForLeg(leg, cryptoOut, fiatIn)
+                : isPureCryptoSwap && swapTotalProceedsBrl.HasValue
+                    ? AllocateProceedsForLeg(leg, cryptoOut, swapTotalProceedsBrl.Value)
+                    : null;
             var proceedsStatus = proceeds.HasValue ? ProceedsStatus.Known : ProceedsStatus.Unknown;
             var calculationStatus = proceeds.HasValue
                 ? DisposalCalculationStatus.Complete
@@ -172,9 +203,12 @@ public sealed class WeightedAverageAccountingEngine
             if (!proceeds.HasValue)
             {
                 incompleteDisposals++;
-                warnings.Add(FormatOnChainDataGapWarning(
-                    transaction,
-                    "alienação sem valor em BRL (proceeds): informe o preço de venda ou o valor recebido."));
+                if (!isPureCryptoSwap)
+                {
+                    warnings.Add(FormatOnChainDataGapWarning(
+                        transaction,
+                        "alienação sem valor em BRL (proceeds): informe o preço de venda ou o valor recebido."));
+                }
             }
 
             RecordDisposal(
@@ -260,12 +294,46 @@ public sealed class WeightedAverageAccountingEngine
         }
     }
 
+    private static decimal? ResolveSwapTotalProceedsBrl(
+        IReadOnlyList<TransactionLeg> cryptoOut,
+        IReadOnlyList<TransactionLeg> cryptoIn)
+    {
+        var fromOut = TrySumLegValuesBrl(cryptoOut);
+        if (fromOut.HasValue)
+        {
+            return fromOut;
+        }
+
+        return TrySumLegValuesBrl(cryptoIn);
+    }
+
+    private static decimal? TrySumLegValuesBrl(IReadOnlyList<TransactionLeg> legs)
+    {
+        if (legs.Count == 0)
+        {
+            return null;
+        }
+
+        decimal sum = 0m;
+        foreach (var leg in legs)
+        {
+            if (leg.ValueBrl is not > 0m)
+            {
+                return null;
+            }
+
+            sum += leg.ValueBrl.Value;
+        }
+
+        return sum;
+    }
+
     private static decimal? AllocateProceedsForLeg(
         TransactionLeg leg,
         IReadOnlyList<TransactionLeg> cryptoOutLegs,
-        decimal totalFiatIn)
+        decimal totalProceedsBrl)
     {
-        if (totalFiatIn <= 0m)
+        if (totalProceedsBrl <= 0m)
         {
             return null;
         }
@@ -276,7 +344,7 @@ public sealed class WeightedAverageAccountingEngine
             return null;
         }
 
-        return totalFiatIn * (leg.Quantity / totalCryptoOut);
+        return totalProceedsBrl * (leg.Quantity / totalCryptoOut);
     }
 
     private static void RecordDisposal(

@@ -185,10 +185,11 @@ public sealed class Transaction : Entity
         Guid assetId,
         LegDirection direction,
         decimal quantity,
+        decimal? valueBrl = null,
         ValuationStatus valuationStatus = ValuationStatus.Unknown,
         string? notes = null)
     {
-        var leg = TransactionLeg.Create(legId, Id, assetId, direction, quantity, valuationStatus, notes);
+        var leg = TransactionLeg.Create(legId, Id, assetId, direction, quantity, valueBrl, valuationStatus, notes);
         _legs.Add(leg);
         return leg;
     }

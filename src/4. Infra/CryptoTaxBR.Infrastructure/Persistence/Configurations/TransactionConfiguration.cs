@@ -100,6 +100,9 @@ public sealed class TransactionLegConfiguration : IEntityTypeConfiguration<Trans
             .HasPrecision(38, 18)
             .IsRequired();
 
+        builder.Property(leg => leg.ValueBrl)
+            .HasPrecision(38, 2);
+
         builder.HasIndex(leg => leg.TransactionId);
 
         builder.HasOne<Domain.Assets.Asset>()

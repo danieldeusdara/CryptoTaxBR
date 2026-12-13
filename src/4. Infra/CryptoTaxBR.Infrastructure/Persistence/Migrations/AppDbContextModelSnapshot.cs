@@ -848,6 +848,10 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<decimal?>("ValueBrl")
+                        .HasPrecision(38, 2)
+                        .HasColumnType("numeric(38,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AssetId");
@@ -886,8 +890,8 @@ namespace CryptoTaxBR.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("TaxCustodyScope")
                         .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<string>("WalletType")
                         .IsRequired()
