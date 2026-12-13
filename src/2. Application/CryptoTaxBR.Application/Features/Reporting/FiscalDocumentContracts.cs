@@ -15,7 +15,8 @@ public sealed record GcapDocumentResponse(
     decimal TaxRatePercent,
     decimal TaxDueBrl,
     DateTimeOffset GeneratedAt,
-    IReadOnlyList<FiscalDocumentPreviewLine> Preview);
+    IReadOnlyList<FiscalDocumentPreviewLine> Preview,
+    FiscalDocumentFileExport JsonFile);
 
 public sealed record DarfDocumentResponse(
     Guid DocumentId,
@@ -27,7 +28,8 @@ public sealed record DarfDocumentResponse(
     decimal PrincipalAmountBrl,
     DateOnly DueDate,
     DateTimeOffset GeneratedAt,
-    IReadOnlyList<FiscalDocumentPreviewLine> Preview);
+    IReadOnlyList<FiscalDocumentPreviewLine> Preview,
+    FiscalDocumentFileExport JsonFile);
 
 public sealed record DeCriptoReportResponse(
     Guid DocumentId,
@@ -40,6 +42,7 @@ public sealed record DeCriptoReportResponse(
     int TransactionCountExterior,
     decimal ProfitOrLossExteriorBrl,
     DateTimeOffset GeneratedAt,
-    IReadOnlyList<FiscalDocumentPreviewLine> Preview);
+    IReadOnlyList<FiscalDocumentPreviewLine> Preview,
+    FiscalDocumentFileExport JsonFile);
 
 public sealed record GenerateFiscalDocumentCommand(Guid OwnerId, int Year, int Month);

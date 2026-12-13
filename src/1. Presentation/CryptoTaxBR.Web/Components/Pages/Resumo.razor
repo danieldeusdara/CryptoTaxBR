@@ -5,6 +5,7 @@
 @inject GenerateDarfHandler GenerateDarf
 @inject GenerateDeCriptoHandler GenerateDeCripto
 @inject ActiveOwnerState ActiveOwner
+@inject IJSRuntime Js
 
 <PageTitle>Resumo mensal</PageTitle>
 
@@ -169,6 +170,12 @@
                 }
             </dl>
             <footer class="fiscal-preview-footer">
+                <button type="button"
+                        class="primary"
+                        disabled="@(previewExport is null)"
+                        @onclick="DownloadPreviewAsync">
+                    Baixar
+                </button>
                 <button type="button" @onclick="ClosePreview">Fechar</button>
             </footer>
         </dialog>
@@ -192,6 +199,7 @@
     private bool previewOpen;
     private string previewTitle = "";
     private IReadOnlyList<FiscalDocumentPreviewLine> previewLines = [];
+    private FiscalDocumentFileExport? previewExport;
 
     private IReadOnlyList<MonthlyTaxSummaryResponse> Rows => persisted;
 
@@ -284,7 +292,7 @@
         await GenerateDocumentAsync(
             row,
             async (ownerId, command) => await GenerateGcap.HandleAsync(command, CancellationToken.None),
-            response => ("GCAP — pré-visualização", response.Preview),
+            response => ("GCAP — pré-visualização", response.Preview, response.JsonFile),
             reloadAfter: true);
     }
 
@@ -293,7 +301,7 @@
         await GenerateDocumentAsync(
             row,
             async (ownerId, command) => await GenerateDarf.HandleAsync(command, CancellationToken.None),
-            response => ("DARF — pré-visualização", response.Preview),
+            response => ("DARF — pré-visualização", response.Preview, response.JsonFile),
             reloadAfter: true);
     }
 
@@ -302,14 +310,14 @@
         await GenerateDocumentAsync(
             row,
             async (ownerId, command) => await GenerateDeCripto.HandleAsync(command, CancellationToken.None),
-            response => ("DeCripto — pré-visualização", response.Preview),
+            response => ("DeCripto — pré-visualização", response.Preview, response.JsonFile),
             reloadAfter: false);
     }
 
     private async Task GenerateDocumentAsync<T>(
         MonthlyTaxSummaryResponse row,
         Func<Guid, GenerateFiscalDocumentCommand, Task<Result<T>>> invoke,
-        Func<T, (string Title, IReadOnlyList<FiscalDocumentPreviewLine> Lines)> mapPreview,
+        Func<T, (string Title, IReadOnlyList<FiscalDocumentPreviewLine> Lines, FiscalDocumentFileExport JsonFile)> mapPreview,
         bool reloadAfter)
     {
         busy = true;
@@ -329,8 +337,8 @@
                 return;
             }
 
-            var (title, lines) = mapPreview(result.Value!);
-            OpenPreview(title, lines);
+            var (title, lines, jsonFile) = mapPreview(result.Value!);
+            OpenPreview(title, lines, jsonFile);
             SetStatus($"{title} gerada para {FormatPeriod(row)}.", true);
 
             if (reloadAfter)
@@ -348,10 +356,14 @@
         }
     }
 
-    private void OpenPreview(string title, IReadOnlyList<FiscalDocumentPreviewLine> lines)
+    private void OpenPreview(
+        string title,
+        IReadOnlyList<FiscalDocumentPreviewLine> lines,
+        FiscalDocumentFileExport jsonFile)
     {
         previewTitle = title;
         previewLines = lines;
+        previewExport = jsonFile;
         previewOpen = true;
     }
 
@@ -359,6 +371,28 @@
     {
         previewOpen = false;
         previewLines = [];
+        previewExport = null;
+    }
+
+    private async Task DownloadPreviewAsync()
+    {
+        if (previewExport is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Js.InvokeVoidAsync(
+                "cryptotaxDownloadTextFile",
+                previewExport.FileName,
+                previewExport.ContentType,
+                previewExport.Content);
+        }
+        catch (Exception exception)
+        {
+            SetStatus($"Falha ao baixar arquivo: {exception.Message}", false);
+        }
     }
 
     private static string NationalDocTitle(MonthlyTaxSummaryResponse row) =>

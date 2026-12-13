@@ -21,7 +21,8 @@ internal static class FiscalDocumentMappers
             document.TaxRatePercent,
             document.TaxDueBrl,
             document.GeneratedAt,
-            BuildGcapPreview(document));
+            BuildGcapPreview(document),
+            FiscalDocumentExport.ToJsonFile(document));
 
     public static DarfDocumentResponse ToResponse(DarfDocument document) =>
         new(
@@ -34,7 +35,8 @@ internal static class FiscalDocumentMappers
             document.PrincipalAmountBrl,
             document.DueDate,
             document.GeneratedAt,
-            BuildDarfPreview(document));
+            BuildDarfPreview(document),
+            FiscalDocumentExport.ToJsonFile(document));
 
     public static DeCriptoReportResponse ToResponse(DeCriptoReport report) =>
         new(
@@ -48,7 +50,8 @@ internal static class FiscalDocumentMappers
             report.TransactionCountExterior,
             report.ProfitOrLossExteriorBrl,
             report.GeneratedAt,
-            BuildDeCriptoPreview(report));
+            BuildDeCriptoPreview(report),
+            FiscalDocumentExport.ToJsonFile(report));
 
     private static IReadOnlyList<FiscalDocumentPreviewLine> BuildGcapPreview(GcapDocument document) =>
     [
