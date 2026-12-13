@@ -28,6 +28,7 @@ Aplicação brasileira de contabilidade de criptoativos e apoio à apuração fi
 - **Nunca** solicitar, armazenar, logar ou processar seed phrases ou chaves privadas.
 - Integrações com blockchains: somente leitura, endereços públicos.
 - Não versionar segredos; usar configuração por ambiente e User Secrets em desenvolvimento.
+- **Config local (obrigatório para agentes):** senhas, API keys e connection strings reais vão **somente** em `src/1. Presentation/CryptoTaxBR.Web/appsettings.Development.json` (já está no `.gitignore`). **Não editar** `appsettings.Development.example.json` para valores locais; **não incluir** esse `.example` em commits salvo pedido explícito do usuário para atualizar o template (estrutura/documentação, sem segredos reais).
 
 ## Qualidade
 - Nullable reference types e convenções do repositório.
