@@ -22,4 +22,19 @@ public sealed class MonthlyTaxFiguresCalculatorTests
         Assert.Equal(30m, result.TaxDueExteriorBrl);
         Assert.Equal(5_000m, result.BaseIn2291ExchangeBrl);
     }
+
+    [Fact]
+    public void Calculator_treats_blockchain_scope_as_national_bucket()
+    {
+        var lines = new[]
+        {
+            new TaxableDisposalLine(TaxCustodyScope.Blockchain, null, 40_000m, 1_000m, false),
+        };
+
+        var result = MonthlyTaxFiguresCalculator.Calculate(2026, 3, lines, 0m);
+
+        Assert.Equal(40_000m, result.TotalDisposalsNationalBrl);
+        Assert.Equal(150m, result.TaxDueNationalBrl);
+        Assert.Equal(0m, result.TotalDisposalsExteriorBrl);
+    }
 }

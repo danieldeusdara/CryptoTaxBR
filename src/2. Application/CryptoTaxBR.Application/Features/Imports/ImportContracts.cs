@@ -5,7 +5,8 @@ namespace CryptoTaxBR.Application.Features.Imports;
 
 public static class ImportSourceKeys
 {
-    public const string BinanceSpotTrades = "binance-spot-trades";
+    public const string BinanceSpotTrades =
+        CryptoTaxBR.Domain.Tax.ForeignExchangeImportSourceKeys.BinanceSpotTrades;
 }
 
 public sealed record ImportPreviewLineResponse(

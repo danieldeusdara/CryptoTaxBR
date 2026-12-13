@@ -1,7 +1,11 @@
 using CryptoTaxBR.Application.Abstractions.Persistence;
 using CryptoTaxBR.Application.Common;
+using CryptoTaxBR.Application.Features.Tax;
+using CryptoTaxBR.Domain.Imports;
 using CryptoTaxBR.Domain.Reconciliation;
+using CryptoTaxBR.Domain.Tax;
 using CryptoTaxBR.Domain.Transactions;
+using CryptoTaxBR.Domain.Wallets;
 
 namespace CryptoTaxBR.Application.Features.Reconciliation;
 
@@ -9,7 +13,8 @@ internal static class TransactionMapper
 {
     public static TransactionSummaryResponse ToSummary(
         Transaction transaction,
-        IReadOnlyDictionary<Guid, string> assetSymbols) =>
+        IReadOnlyDictionary<Guid, string> assetSymbols,
+        TaxCustodyClassificationResult? taxCustodyClassification) =>
         new(
             transaction.Id,
             transaction.OccurredAt,
@@ -26,7 +31,14 @@ internal static class TransactionMapper
                     leg.Direction.ToString(),
                     leg.Quantity))
                 .ToList(),
-            transaction.Description);
+            transaction.Description,
+            taxCustodyClassification is null
+                ? null
+                : TaxCustodyScopeLabels.ToPortuguese(taxCustodyClassification.Scope),
+            taxCustodyClassification is null
+                ? null
+                : TaxCustodyScopeLabels.SourceToPortuguese(taxCustodyClassification.Source),
+            taxCustodyClassification?.WarningMessage);
 
     private static string ResolveSymbol(Guid assetId, IReadOnlyDictionary<Guid, string> assetSymbols) =>
         assetSymbols.TryGetValue(assetId, out var symbol) ? symbol : "desconhecido";
@@ -155,7 +167,9 @@ public sealed class ReconcileOwnTransfersHandler(
 
 public sealed class ListTransactionsHandler(
     ITransactionRepository transactions,
-    IAssetRepository assets)
+    IAssetRepository assets,
+    IWalletRepository wallets,
+    IImportBatchRepository importBatches)
 {
     public async Task<Result<IReadOnlyList<TransactionSummaryResponse>>> HandleAsync(
         ListTransactionsQuery query,
@@ -165,11 +179,46 @@ public sealed class ListTransactionsHandler(
         var items = await transactions.ListByOwnerAsync(query.OwnerId, cancellationToken);
         var assetList = await assets.ListAsync(cancellationToken);
         var assetSymbols = assetList.ToDictionary(asset => asset.Id, asset => asset.Symbol);
+        var walletsById = (await wallets.ListByOwnerAsync(query.OwnerId, cancellationToken))
+            .ToDictionary(wallet => wallet.Id);
+        var batchesById = await LoadImportBatchesAsync(query.OwnerId, items, cancellationToken);
+        var policy = TaxCustodyClassificationPolicy.Default;
 
         return Result<IReadOnlyList<TransactionSummaryResponse>>.Success(
             items
-                .Select(transaction => TransactionMapper.ToSummary(transaction, assetSymbols))
+                .Select(transaction =>
+                {
+                    var classification = TransactionTaxCustodyResolver.Classify(
+                        transaction,
+                        walletsById,
+                        batchesById,
+                        policy);
+                    return TransactionMapper.ToSummary(transaction, assetSymbols, classification);
+                })
                 .OrderByDescending(item => item.OccurredAt)
                 .ToList());
+    }
+
+    private async Task<Dictionary<Guid, ImportBatch>> LoadImportBatchesAsync(
+        Guid ownerId,
+        IReadOnlyList<Transaction> items,
+        CancellationToken cancellationToken)
+    {
+        var batchIds = items
+            .Where(transaction => transaction.ImportBatchId is not null)
+            .Select(transaction => transaction.ImportBatchId!.Value)
+            .Distinct();
+
+        var result = new Dictionary<Guid, ImportBatch>();
+        foreach (var batchId in batchIds)
+        {
+            var batch = await importBatches.GetByIdForOwnerAsync(batchId, ownerId, cancellationToken);
+            if (batch is not null)
+            {
+                result[batchId] = batch;
+            }
+        }
+
+        return result;
     }
 }

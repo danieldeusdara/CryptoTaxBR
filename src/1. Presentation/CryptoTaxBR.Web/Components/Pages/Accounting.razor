@@ -6,89 +6,115 @@
 <PageTitle>Contabilidade</PageTitle>
 
 <main class="catalog accounting-page">
-    <h1>Contabilidade (custo médio)</h1>
-    <p class="hint">
-        Reprocessa todas as transações em ordem cronológica com política
-        <strong>@AccountingPolicyVersions.WeightedAverageV1</strong>.
-        OwnTransfer não gera disposal. Trades usam pernas em BRL como custo e proceeds.
-    </p>
+    <header class="page-header">
+        <h1>Contabilidade (custo médio)</h1>
+        <p class="hint">
+            Reprocessa todas as transações em ordem cronológica com política
+            <strong>@AccountingPolicyVersions.WeightedAverageV1</strong>.
+            OwnTransfer não gera disposal. Trades usam pernas em BRL como custo e proceeds.
+        </p>
+    </header>
 
     @if (!string.IsNullOrEmpty(statusMessage))
     {
-        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
     }
 
-    <section class="filters">
+    <section class="toolbar">
         @if (ActiveOwner.OwnerId is null)
         {
-            <p class="error">Selecione um titular ativo na barra superior.</p>
+            <p class="alert alert-error">Selecione um titular ativo na barra superior.</p>
         }
-        <button type="button" @onclick="CalculateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+        <button type="button" class="primary" @onclick="CalculateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Calcular contabilidade
         </button>
-        <button type="button" @onclick="LoadLatestAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+        <button type="button" class="ghost" @onclick="LoadLatestAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Carregar último resultado
         </button>
     </section>
 
-    @if (summary is not null)
+    @if (summary is null)
     {
-        <section class="report-summary">
-            <h2>Resumo</h2>
-            <ul>
-                <li>Execução: @summary.CalculatedAt.ToLocalTime().ToString("g")</li>
-                <li>Política: @summary.PolicyVersion</li>
-                <li>Disposals: @summary.DisposalCount</li>
-                <li>OwnTransfer ignorados: @summary.SkippedOwnTransferCount</li>
-                <li>Disposals incompletos: @summary.IncompleteDisposalCount</li>
-                <li>
-                    <strong>Resultado realizado total (BRL): @FormatBrl(summary.TotalRealizedResultBrl)</strong>
-                </li>
+        <div class="empty-state">
+            <strong>Nenhum resultado contábil</strong>
+            Execute o cálculo para ver disposals, resultado realizado e totais por ativo.
+        </div>
+    }
+    else
+    {
+        <section class="result-hero @GetHeroClass(summary.TotalRealizedResultBrl)">
+            <div>
+                <div class="hero-label">Resultado realizado total</div>
+                <div class="hero-value">@FormatBrl(summary.TotalRealizedResultBrl)</div>
+            </div>
+            <div class="hint" style="margin:0;text-align:right;">
+                @summary.CalculatedAt.ToLocalTime().ToString("g")<br />
+                Política @summary.PolicyVersion
+            </div>
+        </section>
+
+        <div class="meta-grid">
+            <div class="meta-item">
+                <span>Disposals</span>
+                <strong>@summary.DisposalCount</strong>
+            </div>
+            <div class="meta-item">
+                <span>OwnTransfer ignorados</span>
+                <strong>@summary.SkippedOwnTransferCount</strong>
+            </div>
+            <div class="meta-item">
+                <span>Disposals incompletos</span>
+                <strong>@summary.IncompleteDisposalCount</strong>
+            </div>
+        </div>
+
+        @if (summary.Warnings.Count > 0)
+        {
+            <h2>Avisos</h2>
+            <ul class="warnings-list">
+                @foreach (var warning in summary.Warnings)
+                {
+                    <li>@warning</li>
+                }
             </ul>
+        }
 
-            @if (summary.Warnings.Count > 0)
-            {
-                <h3>Avisos</h3>
-                <ul class="warnings-list">
-                    @foreach (var warning in summary.Warnings)
-                    {
-                        <li>@warning</li>
-                    }
-                </ul>
-            }
-
-            <h3>Por ativo</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Ativo</th>
-                        <th>Disposals</th>
-                        <th>Proceeds (BRL)</th>
-                        <th>Custo (BRL)</th>
-                        <th>Resultado (BRL)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (summary.ByAsset.Count == 0)
-                    {
-                        <tr><td colspan="5">Nenhum realization neste período.</td></tr>
-                    }
-                    else
-                    {
+        <h2>Por ativo</h2>
+        @if (summary.ByAsset.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Sem realizations por ativo</strong>
+                Nenhum resultado por ativo neste cálculo.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Ativo</th>
+                            <th class="num">Disposals</th>
+                            <th class="num">Proceeds (BRL)</th>
+                            <th class="num">Custo (BRL)</th>
+                            <th class="num">Resultado (BRL)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
                         @foreach (var row in summary.ByAsset)
                         {
                             <tr>
-                                <td>@row.AssetSymbol</td>
-                                <td>@row.DisposalCount</td>
-                                <td>@FormatBrl(row.TotalProceedsBrl)</td>
-                                <td>@FormatBrl(row.TotalCostBrl)</td>
-                                <td class="@GetResultClass(row.NetRealizedResultBrl)">@FormatBrl(row.NetRealizedResultBrl)</td>
+                                <td><strong>@row.AssetSymbol</strong></td>
+                                <td class="num">@row.DisposalCount</td>
+                                <td class="num">@FormatBrl(row.TotalProceedsBrl)</td>
+                                <td class="num">@FormatBrl(row.TotalCostBrl)</td>
+                                <td class="num @GetResultClass(row.NetRealizedResultBrl)">@FormatBrl(row.NetRealizedResultBrl)</td>
                             </tr>
                         }
-                    }
-                </tbody>
-            </table>
-        </section>
+                    </tbody>
+                </table>
+            </div>
+        }
     }
 </main>
 
@@ -182,6 +208,9 @@
 
     private static string? GetResultClass(decimal value) =>
         value > 0m ? "result-gain" : value < 0m ? "result-loss" : null;
+
+    private static string GetHeroClass(decimal value) =>
+        value > 0m ? "gain" : value < 0m ? "loss" : "";
 
     private static readonly System.Globalization.CultureInfo PtBr =
         System.Globalization.CultureInfo.GetCultureInfo("pt-BR");

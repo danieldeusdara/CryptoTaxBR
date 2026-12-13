@@ -10,21 +10,45 @@
 <PageTitle>Resumo mensal</PageTitle>
 
 <main class="catalog report-summary">
-    <h1>Resumo mensal fiscal</h1>
-    <p class="hint">Resumo mensal a partir da contabilidade (custo médio). Calcule a contabilidade antes do resumo fiscal.</p>
+    <header class="page-header">
+        <h1>Resumo mensal fiscal</h1>
+        <p class="hint">Resumo mensal a partir da contabilidade (custo médio). Calcule a contabilidade antes do resumo fiscal.</p>
+    </header>
 
-    <div class="filters">
-        <button type="button" @onclick="LoadAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+    <div class="toolbar">
+        <button type="button" class="ghost" @onclick="LoadAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Carregar períodos
         </button>
-        <button type="button" @onclick="CalculateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+        <button type="button" class="primary" @onclick="CalculateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Calcular resumo mensal
         </button>
     </div>
 
     @if (!string.IsNullOrEmpty(statusMessage))
     {
-        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
+    }
+
+    @if (Rows.Count > 0)
+    {
+        <div class="stat-cards">
+            <div class="stat-card">
+                <div class="label">Períodos</div>
+                <div class="value">@Rows.Count</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Total alienações (@(activeTab == ReportTab.National ? "Nacional" : "Exterior"))</div>
+                <div class="value">@FormatMoneyCard(SummaryTotalDisposals)</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Lucro / prejuízo</div>
+                <div class="value">@FormatMoneyCard(SummaryProfitOrLoss)</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">IR devido</div>
+                <div class="value">@FormatMoneyCard(SummaryTaxDue)</div>
+            </div>
+        </div>
     }
 
     <div class="report-tabs" role="tablist">
@@ -42,7 +66,17 @@
 
   @if (activeTab == ReportTab.National)
     {
-        <table>
+        if (Rows.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Nenhum resumo nacional</strong>
+                Calcule a contabilidade e depois o resumo mensal para ver os períodos aqui.
+            </div>
+        }
+        else
+        {
+        <div class="table-wrap">
+        <table class="data-table">
             <thead>
                 <tr>
                     <th>Período</th>
@@ -50,25 +84,25 @@
                     <th>Data</th>
                     <th>GCAP</th>
                     <th>DARF</th>
-                    <th>Vlr total alienações</th>
-                    <th>Nº transações</th>
-                    <th>Fee</th>
-                    <th>Lucro/prejuízo</th>
-                    <th>%</th>
-                    <th>IR</th>
+                    <th class="num">Vlr total alienações</th>
+                    <th class="num">Nº transações</th>
+                    <th class="num">Fee</th>
+                    <th class="num">Lucro/prejuízo</th>
+                    <th class="num">%</th>
+                    <th class="num">IR</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var row in Rows)
                 {
                     <tr>
-                        <td>@FormatPeriod(row)</td>
-                        <td>@FormatStatus(row.Status)</td>
+                        <td><strong>@FormatPeriod(row)</strong></td>
+                        <td><span class="badge @GetSummaryStatusBadgeClass(row.Status)">@FormatStatus(row.Status)</span></td>
                         <td>@FormatDate(row.CalculatedAt)</td>
                         <td>
                             <div class="doc-cell">
                                 <button type="button"
-                                        class="doc-generate"
+                                        class="doc-generate primary"
                                         disabled="@(busy || !row.CanGenerateNationalFiscalDocuments)"
                                         title="@NationalDocTitle(row)"
                                         @onclick="() => GenerateGcapAsync(row)">
@@ -83,7 +117,7 @@
                         <td>
                             <div class="doc-cell">
                                 <button type="button"
-                                        class="doc-generate"
+                                        class="doc-generate primary"
                                         disabled="@(busy || !row.CanGenerateNationalFiscalDocuments)"
                                         title="@NationalDocTitle(row)"
                                         @onclick="() => GenerateDarfAsync(row)">
@@ -95,64 +129,78 @@
                                 }
                             </div>
                         </td>
-                        <td>@FormatMoney(row.TotalDisposalsNationalBrl)</td>
-                        <td>@row.TransactionCountNational</td>
-                        <td>@FormatMoney(row.TotalFeesNationalBrl)</td>
-                        <td>@FormatMoney(row.ProfitOrLossNationalBrl)</td>
-                        <td>@FormatRate(row.TaxRateNational)</td>
-                        <td>@FormatMoney(row.TaxDueNationalBrl)</td>
+                        <td class="num">@FormatMoney(row.TotalDisposalsNationalBrl)</td>
+                        <td class="num">@row.TransactionCountNational</td>
+                        <td class="num">@FormatMoney(row.TotalFeesNationalBrl)</td>
+                        <td class="num">@FormatMoney(row.ProfitOrLossNationalBrl)</td>
+                        <td class="num">@FormatRate(row.TaxRateNational)</td>
+                        <td class="num">@FormatMoney(row.TaxDueNationalBrl)</td>
                     </tr>
                 }
             </tbody>
         </table>
+        </div>
+        }
     }
     else
     {
-        <table>
+        if (Rows.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Nenhum resumo exterior</strong>
+                Calcule a contabilidade e depois o resumo mensal para ver os períodos aqui.
+            </div>
+        }
+        else
+        {
+        <div class="table-wrap">
+        <table class="data-table">
             <thead>
                 <tr>
                     <th>Período</th>
                     <th>Status</th>
                     <th>Data</th>
                     <th>DeCripto</th>
-                    <th>Vlr total alienações</th>
-                    <th>Nº transações</th>
-                    <th>Fee</th>
-                    <th>Lucro/prejuízo</th>
-                    <th>Lucro/prej. acumulado</th>
-                    <th>IR</th>
-                    <th>Vlr Base IN2291 Exchange (R$)</th>
-                    <th>Vlr Base IN2291 Blockchain (R$)</th>
+                    <th class="num">Vlr total alienações</th>
+                    <th class="num">Nº transações</th>
+                    <th class="num">Fee</th>
+                    <th class="num">Lucro/prejuízo</th>
+                    <th class="num">Lucro/prej. acumulado</th>
+                    <th class="num">IR</th>
+                    <th class="num">Base IN2291 Exchange</th>
+                    <th class="num">Base IN2291 Blockchain</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var row in Rows)
                 {
                     <tr>
-                        <td>@FormatPeriod(row)</td>
-                        <td>@FormatStatus(row.Status)</td>
+                        <td><strong>@FormatPeriod(row)</strong></td>
+                        <td><span class="badge @GetSummaryStatusBadgeClass(row.Status)">@FormatStatus(row.Status)</span></td>
                         <td>@FormatDate(row.CalculatedAt)</td>
                         <td>
                             <button type="button"
-                                    class="doc-generate"
+                                    class="doc-generate primary"
                                     disabled="@(busy || !row.CanGenerateDeCriptoReport)"
                                     title="@DeCriptoTitle(row)"
                                     @onclick="() => GenerateDeCriptoAsync(row)">
                                 Gerar DeCripto
                             </button>
                         </td>
-                        <td>@FormatMoney(row.TotalDisposalsExteriorBrl)</td>
-                        <td>@row.TransactionCountExterior</td>
-                        <td>@FormatMoney(row.TotalFeesExteriorBrl)</td>
-                        <td>@FormatMoney(row.ProfitOrLossExteriorBrl)</td>
-                        <td>@FormatMoney(row.AccumulatedProfitOrLossExteriorBrl)</td>
-                        <td>@FormatMoney(row.TaxDueExteriorBrl)</td>
-                        <td>@FormatBrl(row.BaseIn2291ExchangeBrl)</td>
-                        <td>@FormatBrl(row.BaseIn2291BlockchainBrl)</td>
+                        <td class="num">@FormatMoney(row.TotalDisposalsExteriorBrl)</td>
+                        <td class="num">@row.TransactionCountExterior</td>
+                        <td class="num">@FormatMoney(row.TotalFeesExteriorBrl)</td>
+                        <td class="num">@FormatMoney(row.ProfitOrLossExteriorBrl)</td>
+                        <td class="num">@FormatMoney(row.AccumulatedProfitOrLossExteriorBrl)</td>
+                        <td class="num">@FormatMoney(row.TaxDueExteriorBrl)</td>
+                        <td class="num">@FormatBrl(row.BaseIn2291ExchangeBrl)</td>
+                        <td class="num">@FormatBrl(row.BaseIn2291BlockchainBrl)</td>
                     </tr>
                 }
             </tbody>
         </table>
+        </div>
+        }
     }
 
     @if (previewOpen)
@@ -202,6 +250,18 @@
     private FiscalDocumentFileExport? previewExport;
 
     private IReadOnlyList<MonthlyTaxSummaryResponse> Rows => persisted;
+
+    private decimal SummaryTotalDisposals => activeTab == ReportTab.National
+        ? persisted.Sum(row => row.TotalDisposalsNationalBrl)
+        : persisted.Sum(row => row.TotalDisposalsExteriorBrl);
+
+    private decimal SummaryProfitOrLoss => activeTab == ReportTab.National
+        ? persisted.Sum(row => row.ProfitOrLossNationalBrl)
+        : persisted.Sum(row => row.ProfitOrLossExteriorBrl);
+
+    private decimal SummaryTaxDue => activeTab == ReportTab.National
+        ? persisted.Sum(row => row.TaxDueNationalBrl)
+        : persisted.Sum(row => row.TaxDueExteriorBrl);
 
     protected override async Task OnInitializedAsync()
     {
@@ -432,6 +492,17 @@
 
     private static string FormatRate(decimal value) =>
         value.ToString("N2", PtBr) + "%";
+
+    private static string FormatMoneyCard(decimal value) =>
+        value.ToString("C0", PtBr);
+
+    private static string GetSummaryStatusBadgeClass(MonthlyTaxSummaryStatus status) => status switch
+    {
+        MonthlyTaxSummaryStatus.Calculated or MonthlyTaxSummaryStatus.Delivered or MonthlyTaxSummaryStatus.Sent
+            => "badge-success",
+        MonthlyTaxSummaryStatus.Calculating => "badge-warning",
+        _ => "badge-neutral",
+    };
 
     private static readonly System.Globalization.CultureInfo PtBr =
         System.Globalization.CultureInfo.GetCultureInfo("pt-BR");

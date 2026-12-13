@@ -1,6 +1,7 @@
 @page "/wallets"
 @inject ListWalletsHandler ListWallets
 @inject CreateWalletHandler CreateWallet
+@inject UpdateWalletHandler UpdateWallet
 @inject CreateOwnerProfileHandler CreateOwner
 @inject ListNetworksHandler ListNetworks
 @inject ActiveOwnerState ActiveOwner
@@ -8,11 +9,13 @@
 <PageTitle>Carteiras</PageTitle>
 
 <main class="catalog">
-    <h1>Carteiras</h1>
+    <header class="page-header">
+        <h1>Carteiras</h1>
+    </header>
 
     @if (!string.IsNullOrEmpty(statusMessage))
     {
-        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
     }
 
     <h2>Titular</h2>
@@ -38,7 +41,8 @@
         Atualizar carteiras
     </button>
 
-    <table>
+    <div class="table-wrap">
+    <table class="data-table">
         <thead>
             <tr>
                 <th>Nome</th>
@@ -46,6 +50,7 @@
                 <th>Provedor</th>
                 <th>Do usuário</th>
                 <th>Ativa</th>
+                <th>Escopo fiscal</th>
                 <th>Endereços</th>
             </tr>
         </thead>
@@ -53,7 +58,7 @@
             @if (wallets.Count == 0)
             {
                 <tr>
-                    <td colspan="6">Nenhuma carteira listada.</td>
+                    <td colspan="7">Nenhuma carteira listada.</td>
                 </tr>
             }
             else
@@ -66,6 +71,21 @@
                         <td>@(wallet.ProviderLabel ?? "—")</td>
                         <td>@(wallet.IsOwnedByUser ? "Sim" : "Não")</td>
                         <td>@(wallet.IsActive ? "Sim" : "Não")</td>
+                        <td>
+                            <select value="@GetPendingScope(wallet)"
+                                    @onchange="eventArgs => OnWalletScopeChanged(wallet, eventArgs)">
+                                @foreach (var scope in EditableTaxCustodyScopes)
+                                {
+                                    <option value="@scope">@TaxCustodyScopeLabels.ToPortuguese(scope)</option>
+                                }
+                            </select>
+                            <button type="button"
+                                    class="scope-save"
+                                    disabled="@(!IsScopeDirty(wallet) || busy)"
+                                    @onclick="() => SaveWalletScopeAsync(wallet)">
+                                Salvar escopo
+                            </button>
+                        </td>
                         <td>
                             @if (wallet.Addresses.Count == 0)
                             {
@@ -84,6 +104,7 @@
             }
         </tbody>
     </table>
+    </div>
 
     <h2>Nova carteira</h2>
     <form @onsubmit="CreateWalletAsync" @onsubmit:preventDefault>
@@ -109,6 +130,18 @@
             <input type="checkbox" @bind="walletOwnedByUser" />
             Pertence ao usuário
         </label>
+        <label>
+            Escopo fiscal
+            <select @bind="walletTaxCustodyScope">
+                @foreach (var scope in EditableTaxCustodyScopes)
+                {
+                    <option value="@scope">@TaxCustodyScopeLabels.ToPortuguese(scope)</option>
+                }
+            </select>
+        </label>
+        <p class="hint">
+            Blockchain conta como Nacional na isenção mensal. Deixe Inferir para exchanges sem escopo fixo (ex.: Binance via importação).
+        </p>
 
         <h2>Endereço inicial</h2>
         <p class="hint">Opcional. Deixe o endereço em branco para criar a carteira sem endereço.</p>
@@ -134,7 +167,7 @@
             <input type="checkbox" @bind="addressOwnedByUser" />
             Endereço pertence ao usuário
         </label>
-        <button type="submit" disabled="@busy">Criar carteira</button>
+        <button type="submit" class="primary" disabled="@busy">Criar carteira</button>
     </form>
 </main>
 
@@ -148,6 +181,15 @@
     private WalletType walletType = WalletType.Software;
     private string providerLabel = string.Empty;
     private bool walletOwnedByUser = true;
+    private TaxCustodyScope walletTaxCustodyScope = TaxCustodyScope.Blockchain;
+    private readonly Dictionary<Guid, TaxCustodyScope> pendingScopeByWalletId = [];
+    private static readonly TaxCustodyScope[] EditableTaxCustodyScopes =
+    [
+        TaxCustodyScope.Unspecified,
+        TaxCustodyScope.National,
+        TaxCustodyScope.Exterior,
+        TaxCustodyScope.Blockchain,
+    ];
     private string addressNetworkIdText = string.Empty;
     private string address = string.Empty;
     private string addressLabel = string.Empty;
@@ -235,6 +277,11 @@
             }
 
             wallets = result.Value!.ToList();
+            pendingScopeByWalletId.Clear();
+            foreach (var wallet in wallets)
+            {
+                pendingScopeByWalletId[wallet.Id] = wallet.TaxCustodyScope;
+            }
         }
         catch (Exception exception)
         {
@@ -279,6 +326,7 @@
                     walletType,
                     string.IsNullOrWhiteSpace(providerLabel) ? null : providerLabel.Trim(),
                     walletOwnedByUser,
+                    walletTaxCustodyScope,
                     addresses),
                 CancellationToken.None);
 
@@ -294,6 +342,7 @@
             addressLabel = string.Empty;
             addressNetworkIdText = string.Empty;
             walletType = WalletType.Software;
+            walletTaxCustodyScope = TaxCustodyScope.Blockchain;
             walletOwnedByUser = true;
             addressOwnedByUser = true;
             SetStatus("Carteira criada.", true);
@@ -313,5 +362,62 @@
     {
         statusMessage = message;
         statusOk = ok;
+    }
+
+    private TaxCustodyScope GetPendingScope(WalletResponse wallet) =>
+        pendingScopeByWalletId.TryGetValue(wallet.Id, out var scope) ? scope : wallet.TaxCustodyScope;
+
+    private bool IsScopeDirty(WalletResponse wallet) =>
+        GetPendingScope(wallet) != wallet.TaxCustodyScope;
+
+    private void OnWalletScopeChanged(WalletResponse wallet, ChangeEventArgs eventArgs)
+    {
+        if (eventArgs.Value is null)
+        {
+            return;
+        }
+
+        if (!Enum.TryParse<TaxCustodyScope>(eventArgs.Value.ToString(), out var scope))
+        {
+            return;
+        }
+
+        pendingScopeByWalletId[wallet.Id] = scope;
+    }
+
+    private async Task SaveWalletScopeAsync(WalletResponse wallet)
+    {
+        busy = true;
+        try
+        {
+            var scope = GetPendingScope(wallet);
+            var result = await UpdateWallet.HandleAsync(
+                new UpdateWalletCommand(
+                    wallet.Id,
+                    wallet.Name,
+                    wallet.WalletType,
+                    wallet.ProviderLabel,
+                    wallet.IsOwnedByUser,
+                    wallet.IsActive,
+                    scope),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error!.Message, false);
+                return;
+            }
+
+            SetStatus($"Escopo fiscal de \"{wallet.Name}\" atualizado.", true);
+            await LoadWalletsAsync();
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message, false);
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 }

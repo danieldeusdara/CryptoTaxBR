@@ -6,18 +6,20 @@
 <PageTitle>Transações</PageTitle>
 
 <main class="catalog transactions-page">
-    <h1>Transações</h1>
-    <p class="hint">
-        Reconcilie saques e depósitos entre contas próprias (OwnTransfer). Matches usam mesmo ativo,
-        tolerância de quantidade e janela de tempo configuráveis.
-    </p>
+    <header class="page-header">
+        <h1>Transações</h1>
+        <p class="hint">
+            Reconcilie saques e depósitos entre contas próprias (OwnTransfer). Matches usam mesmo ativo,
+            tolerância de quantidade e janela de tempo configuráveis.
+        </p>
+    </header>
 
     @if (!string.IsNullOrEmpty(statusMessage))
     {
-        <p class="@(statusOk ? "ok" : "error")">@statusMessage</p>
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
     }
 
-  <section class="filters">
+    <section class="toolbar">
         <label>
             Tolerância de quantidade (%)
             <input @bind="tolerancePercentText" inputmode="decimal" />
@@ -28,68 +30,83 @@
         </label>
         @if (ActiveOwner.OwnerId is null)
         {
-            <p class="error">
-                Selecione um titular ativo na barra superior.
-            </p>
+            <p class="alert alert-error">Selecione um titular ativo na barra superior.</p>
         }
-        <button type="button" @onclick="ReconcileAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+        <button type="button" class="primary" @onclick="ReconcileAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Reconciliar transferências próprias
         </button>
-        <button type="button" @onclick="RefreshAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+        <button type="button" class="ghost" @onclick="RefreshAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Atualizar lista
         </button>
     </section>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Data</th>
-                <th>Tipo</th>
-                <th>Status</th>
-                <th>Classificação</th>
-                <th>Pernas</th>
-                <th>Descrição</th>
-            </tr>
-        </thead>
-        <tbody>
-            @if (items.Count == 0)
-            {
-                <tr>
-                    <td colspan="6">Nenhuma transação encontrada para este titular.</td>
-                </tr>
-            }
-            else
-            {
-                @foreach (var item in items)
-                {
-                    <tr class="@GetRowClass(item)">
-                        <td>@item.OccurredAt.ToLocalTime().ToString("g")</td>
-                        <td>@item.TransactionType</td>
-                        <td>@item.Status</td>
-                        <td>
-                            @if (item.IsOwnTransfer)
-                            {
-                                <span class="badge-own-transfer">OwnTransfer</span>
-                            }
-                            else
-                            {
-                                <span>@(item.TaxClassification ?? "—")</span>
-                            }
-                        </td>
-                        <td>
-                            @foreach (var leg in item.Legs)
-                            {
-                                <div class="leg-line">
-                                    @FormatLeg(leg)
-                                </div>
-                            }
-                        </td>
-                        <td>@(item.Description ?? "—")</td>
+    @if (items.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>Nenhuma transação</strong>
+            Importe dados ou selecione um titular com histórico para listar transações aqui.
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Tipo</th>
+                        <th>Status</th>
+                        <th>Classificação</th>
+                        <th>Custódia fiscal</th>
+                        <th>Pernas</th>
+                        <th>Descrição</th>
                     </tr>
-                }
-            }
-        </tbody>
-    </table>
+                </thead>
+                <tbody>
+                    @foreach (var item in items)
+                    {
+                        <tr class="@GetRowClass(item)">
+                            <td>@item.OccurredAt.ToLocalTime().ToString("g")</td>
+                            <td><span class="badge badge-neutral">@item.TransactionType</span></td>
+                            <td><span class="badge badge-neutral">@item.Status</span></td>
+                            <td>
+                                @if (item.IsOwnTransfer)
+                                {
+                                    <span class="badge-own-transfer">OwnTransfer</span>
+                                }
+                                else
+                                {
+                                    <span>@(item.TaxClassification ?? "—")</span>
+                                }
+                            </td>
+                            <td>
+                                @if (string.IsNullOrEmpty(item.TaxCustodyScopeLabel))
+                                {
+                                    <span>—</span>
+                                }
+                                else
+                                {
+                                    <span class="badge @GetCustodyBadgeClass(item.TaxCustodyScopeLabel)"
+                                          title="@FormatCustodyTooltip(item)">
+                                        @item.TaxCustodyScopeLabel
+                                    </span>
+                                }
+                            </td>
+                            <td>
+                                @foreach (var leg in item.Legs)
+                                {
+                                    <div class="leg-line">
+                                        @FormatLeg(leg)
+                                    </div>
+                                }
+                            </td>
+                            <td>@(item.Description ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </main>
 
 @code {
@@ -189,13 +206,33 @@
         }
     }
 
-    private static string GetRowClass(TransactionSummaryResponse item) =>
+    private static string? GetRowClass(TransactionSummaryResponse item) =>
         item.IsOwnTransfer ? "row-own-transfer" : null;
+
+    private static string GetCustodyBadgeClass(string label) => label switch
+    {
+        var s when s.Contains("Exterior", StringComparison.OrdinalIgnoreCase) => "badge-custody-exterior",
+        var s when s.Contains("Blockchain", StringComparison.OrdinalIgnoreCase) => "badge-custody-blockchain",
+        _ => "badge-custody-national",
+    };
 
     private static string FormatLeg(TransactionLegResponse leg)
     {
         var quantity = leg.Quantity.ToString("0.##################", PtBr);
         return $"{leg.Direction} {quantity} {leg.AssetSymbol}";
+    }
+
+    private static string FormatCustodyTooltip(TransactionSummaryResponse item)
+    {
+        var source = string.IsNullOrEmpty(item.TaxCustodyScopeSource)
+            ? "—"
+            : $"Origem: {item.TaxCustodyScopeSource}";
+        if (string.IsNullOrEmpty(item.TaxCustodyClassificationWarning))
+        {
+            return source;
+        }
+
+        return $"{source}. {item.TaxCustodyClassificationWarning}";
     }
 
     private static readonly System.Globalization.CultureInfo PtBr =

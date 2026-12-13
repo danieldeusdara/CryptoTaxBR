@@ -1,3 +1,4 @@
+using CryptoTaxBR.Domain.Tax;
 using CryptoTaxBR.Domain.Wallets;
 
 namespace CryptoTaxBR.Application.Features.Wallets;
@@ -21,6 +22,7 @@ public sealed record WalletResponse(
     string? ProviderLabel,
     bool IsOwnedByUser,
     bool IsActive,
+    TaxCustodyScope TaxCustodyScope,
     DateTimeOffset CreatedAt,
     IReadOnlyList<WalletAddressResponse> Addresses);
 
@@ -36,6 +38,7 @@ public sealed record CreateWalletCommand(
     WalletType WalletType,
     string? ProviderLabel,
     bool IsOwnedByUser,
+    TaxCustodyScope? TaxCustodyScope,
     IReadOnlyList<NewWalletAddress>? Addresses);
 
 public sealed record UpdateWalletCommand(
@@ -44,7 +47,8 @@ public sealed record UpdateWalletCommand(
     WalletType WalletType,
     string? ProviderLabel,
     bool IsOwnedByUser,
-    bool IsActive);
+    bool IsActive,
+    TaxCustodyScope TaxCustodyScope);
 
 public sealed record GetWalletQuery(Guid Id);
 

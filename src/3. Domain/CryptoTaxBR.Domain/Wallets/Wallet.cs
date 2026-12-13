@@ -61,10 +61,11 @@ public sealed class Wallet : Entity
         bool isOwnedByUser,
         DateTimeOffset createdAt,
         bool isActive = true,
-        TaxCustodyScope taxCustodyScope = TaxCustodyScope.National)
+        TaxCustodyScope? taxCustodyScope = null)
     {
         ValidateWalletType(walletType);
-        ValidateTaxCustodyScope(taxCustodyScope);
+        var scope = taxCustodyScope ?? WalletTaxCustodyDefaults.RecommendedScopeForNewWallet(walletType);
+        ValidateTaxCustodyScope(scope);
 
         return new Wallet(
             id,
@@ -74,7 +75,7 @@ public sealed class Wallet : Entity
             Guard.Optional(providerLabel),
             isOwnedByUser,
             isActive,
-            taxCustodyScope,
+            scope,
             Guard.Required(createdAt, "TimestampRequired", "Timestamp is required."));
     }
 

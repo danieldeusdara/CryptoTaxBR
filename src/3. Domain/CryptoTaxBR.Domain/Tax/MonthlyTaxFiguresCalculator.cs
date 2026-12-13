@@ -41,7 +41,9 @@ public static class MonthlyTaxFiguresCalculator
 
         foreach (var line in lines)
         {
-            var bucket = line.Scope == TaxCustodyScope.National ? national : exterior;
+            var bucket = TaxCustodyScopeRules.ForMonthlyTaxAggregation(line.Scope) == TaxCustodyScope.National
+                ? national
+                : exterior;
             bucket.TransactionCount++;
             bucket.ProfitOrLoss += line.RealizedResultBrl;
 
@@ -54,7 +56,9 @@ public static class MonthlyTaxFiguresCalculator
                 bucket.Disposals += line.ProceedsBrl;
             }
 
-            if (trackIn2291 && line.Scope == TaxCustodyScope.Exterior && line.In2291Channel is not null)
+            if (trackIn2291
+                && TaxCustodyScopeRules.ForMonthlyTaxAggregation(line.Scope) == TaxCustodyScope.Exterior
+                && line.In2291Channel is not null)
             {
                 var proceeds = line.ProceedsBrl;
                 if (line.In2291Channel == In2291CustodyChannel.Exchange)

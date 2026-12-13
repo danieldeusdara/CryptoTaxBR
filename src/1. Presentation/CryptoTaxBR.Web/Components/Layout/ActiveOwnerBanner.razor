@@ -3,6 +3,7 @@
 @if (_ready)
 {
     <div class="active-owner-banner" role="status">
+        <div class="active-owner-banner-inner">
         @if (ActiveOwner.OwnerId is null)
         {
             <span>
@@ -26,6 +27,7 @@
                 </select>
             </label>
         }
+        </div>
     </div>
 }
 

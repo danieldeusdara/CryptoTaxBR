@@ -64,7 +64,7 @@ public sealed class CalculateMonthlyTaxSummariesHandler(
         var walletById = (await wallets.ListByOwnerAsync(command.OwnerId, cancellationToken))
             .ToDictionary(wallet => wallet.Id);
 
-        var foreignKeys = ForeignExchangeImportSources.DefaultKeys;
+        var classificationPolicy = TaxCustodyClassificationPolicy.Default;
         var linesByPeriod = new Dictionary<(int Year, int Month), List<TaxableDisposalLine>>();
 
         foreach (var gainLoss in gainLosses)
@@ -86,18 +86,19 @@ public sealed class CalculateMonthlyTaxSummariesHandler(
                 walletById.TryGetValue(accountId, out wallet);
             }
 
-            var scope = DisposalTaxCustodyClassifier.ClassifyScope(
+            var classification = DisposalTaxCustodyClassifier.Classify(
                 transaction,
                 batch,
                 wallet,
-                foreignKeys);
+                classificationPolicy);
+            var scope = classification.Scope;
 
             var in2291Channel = DisposalTaxCustodyClassifier.ClassifyIn2291Channel(
                 scope,
                 transaction,
                 batch,
                 wallet,
-                foreignKeys);
+                classificationPolicy);
 
             var proceeds = gainLoss.ProceedsBrl ?? 0m;
             var isFee = proceeds == 0m && gainLoss.RealizedResultBrl < 0m;

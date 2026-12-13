@@ -28,7 +28,7 @@ public sealed class WalletConfiguration : IEntityTypeConfiguration<Wallet>
         builder.Property(wallet => wallet.TaxCustodyScope)
             .HasConversion<string>()
             .IsRequired()
-            .HasMaxLength(16);
+            .HasMaxLength(32);
 
         builder.Property(wallet => wallet.CreatedAt)
             .IsRequired();

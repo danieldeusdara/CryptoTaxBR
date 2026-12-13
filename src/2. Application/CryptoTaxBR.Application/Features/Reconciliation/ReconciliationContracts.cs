@@ -30,4 +30,7 @@ public sealed record TransactionSummaryResponse(
     string? AccountingClassification,
     bool IsOwnTransfer,
     IReadOnlyList<TransactionLegResponse> Legs,
-    string? Description);
+    string? Description,
+    string? TaxCustodyScopeLabel,
+    string? TaxCustodyScopeSource,
+    string? TaxCustodyClassificationWarning);

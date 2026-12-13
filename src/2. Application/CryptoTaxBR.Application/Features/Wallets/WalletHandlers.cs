@@ -17,6 +17,7 @@ internal static class WalletMapper
             wallet.ProviderLabel,
             wallet.IsOwnedByUser,
             wallet.IsActive,
+            wallet.TaxCustodyScope,
             wallet.CreatedAt,
             wallet.Addresses.Select(ToAddressResponse).ToList());
 
@@ -61,7 +62,9 @@ public sealed class CreateWalletHandler(
             command.WalletType,
             command.ProviderLabel,
             command.IsOwnedByUser,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            isActive: true,
+            taxCustodyScope: command.TaxCustodyScope);
 
         foreach (var input in command.Addresses ?? [])
         {
@@ -124,7 +127,7 @@ public sealed class UpdateWalletHandler(IWalletRepository wallets, IUnitOfWork u
             command.ProviderLabel,
             command.IsOwnedByUser,
             command.IsActive,
-            wallet.TaxCustodyScope);
+            command.TaxCustodyScope);
         await wallets.UpdateAsync(wallet, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<WalletResponse>.Success(WalletMapper.ToResponse(wallet));
