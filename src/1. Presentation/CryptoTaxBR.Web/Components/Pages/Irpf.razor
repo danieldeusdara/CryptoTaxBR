@@ -1,0 +1,176 @@
+@page "/irpf"
+@inject GenerateIrpfAssetPositionsHandler GenerateIrpfPositions
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>IRPF — Bens e direitos</PageTitle>
+
+<main class="catalog irpf-page">
+    <header class="page-header">
+        <h1>IRPF — Posição de bens (31/12)</h1>
+        <p class="hint">
+            Prévia da ficha Bens e Direitos com custo médio de aquisição em reais.
+            Usa as mesmas regras da contabilidade (custo médio ponderado). Não gera o arquivo oficial da Receita.
+        </p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
+    }
+
+    <section class="toolbar">
+        @if (ActiveOwner.OwnerId is null)
+        {
+            <p class="alert alert-error">Selecione um titular ativo na barra superior.</p>
+        }
+        <label class="field-inline">
+            Ano-calendário
+            <input type="number" min="2009" max="2100" @bind="selectedYear" disabled="@busy" />
+        </label>
+        <button type="button" class="primary" @onclick="GenerateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Gerar posição
+        </button>
+    </section>
+
+    @if (response is null)
+    {
+        <div class="empty-state">
+            <strong>Nenhuma posição gerada</strong>
+            Escolha o ano e clique em Gerar posição para ver as linhas de criptoativos em 31/12.
+        </div>
+    }
+    else
+    {
+        <section class="result-hero">
+            <div>
+                <div class="hero-label">Valor total de aquisição</div>
+                <div class="hero-value">@FormatBrl(response.TotalAcquisitionValueBrl)</div>
+            </div>
+            <div class="hint" style="margin:0;text-align:right;">
+                Posição em @response.ReferenceDate.ToString("dd/MM/yyyy")<br />
+                Gerado em @response.GeneratedAt.ToLocalTime().ToString("g")
+            </div>
+        </section>
+
+        <h2>Prévia</h2>
+        <div class="meta-grid">
+            @foreach (var line in response.Preview)
+            {
+                <div class="meta-item">
+                    <span>@line.Label</span>
+                    <strong>@line.Value</strong>
+                </div>
+            }
+        </div>
+
+        @if (response.Warnings.Count > 0)
+        {
+            <h2>Avisos da contabilidade</h2>
+            <ul class="warnings-list">
+                @foreach (var warning in response.Warnings)
+                {
+                    <li>@warning</li>
+                }
+            </ul>
+        }
+
+        <h2>Linhas de bens (criptoativos)</h2>
+        @if (response.Positions.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Sem saldo em 31/12</strong>
+                Nenhum ativo com quantidade positiva na data de referência.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Descrição</th>
+                            <th class="num">Quantidade</th>
+                            <th class="num">Custo médio (R$)</th>
+                            <th class="num">Valor total (R$)</th>
+                            <th>Autocustodiante</th>
+                            <th>Localização</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in response.Positions)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@row.GoodCode</strong>
+                                    <div class="hint">@row.GoodCodeLabel</div>
+                                </td>
+                                <td>
+                                    <strong>@row.AssetSymbol</strong>
+                                    <div class="hint">@row.Discrimination</div>
+                                </td>
+                                <td class="num">@FormatQuantity(row.Quantity)</td>
+                                <td class="num">@FormatBrl(row.AverageAcquisitionCostBrl)</td>
+                                <td class="num">@FormatBrl(row.TotalAcquisitionValueBrl)</td>
+                                <td>@(row.IsSelfCustodian ? "Sim" : "Não")</td>
+                                <td>@row.CountryLocation</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</main>
+
+@code {
+    private GenerateIrpfAssetPositionsResponse? response;
+    private int selectedYear = DateTime.Now.Year - 1;
+    private bool busy;
+    private string? statusMessage;
+    private bool statusOk = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (ActiveOwner.OwnerId is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await GenerateIrpfPositions.HandleAsync(
+                new GenerateIrpfAssetPositionsCommand(ActiveOwner.OwnerId.Value, selectedYear),
+                CancellationToken.None);
+
+            if (result.IsSuccess && result.Value is not null)
+            {
+                response = result.Value;
+                statusOk = true;
+                statusMessage = $"Posição de {selectedYear} gerada com {response.Positions.Count} linha(s).";
+            }
+            else
+            {
+                statusOk = false;
+                statusMessage = result.Error?.Message ?? "Falha ao gerar a posição.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string FormatBrl(decimal value) => value.ToString("N2", PtBr);
+
+    private static string FormatQuantity(decimal value) => value.ToString("G29", PtBr);
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}

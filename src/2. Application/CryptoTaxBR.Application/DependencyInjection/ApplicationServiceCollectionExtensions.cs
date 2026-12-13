@@ -44,6 +44,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GenerateGcapHandler>();
         services.AddScoped<GenerateDarfHandler>();
         services.AddScoped<GenerateDeCriptoHandler>();
+        services.AddScoped<GenerateIrpfAssetPositionsHandler>();
 
         services.AddScoped<UploadCsvHandler>();
         services.AddScoped<GetImportPreviewHandler>();
