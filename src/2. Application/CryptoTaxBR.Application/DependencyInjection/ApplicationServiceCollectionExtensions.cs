@@ -5,6 +5,7 @@ using CryptoTaxBR.Application.Features.Dashboard;
 using CryptoTaxBR.Application.Features.Imports;
 using CryptoTaxBR.Application.Features.Networks;
 using CryptoTaxBR.Application.Features.Owners;
+using CryptoTaxBR.Application.Features.Portfolio;
 using CryptoTaxBR.Application.Features.Reconciliation;
 using CryptoTaxBR.Application.Features.Reporting;
 using CryptoTaxBR.Application.Features.Transactions;
@@ -67,6 +68,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetLatestAccountingSummaryHandler>();
 
         services.AddScoped<GetDashboardHandler>();
+        services.AddScoped<GetCurrentPortfolioHandler>();
 
         return services;
     }

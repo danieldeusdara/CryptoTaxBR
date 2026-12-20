@@ -1,6 +1,8 @@
 using CryptoTaxBR.Application.Abstractions.Blockchain;
 using CryptoTaxBR.Application.Abstractions.Imports;
+using CryptoTaxBR.Application.Abstractions.MarketData;
 using CryptoTaxBR.Application.Abstractions.Persistence;
+using CryptoTaxBR.Infrastructure.MarketData;
 using CryptoTaxBR.Infrastructure.Blockchain;
 using CryptoTaxBR.Infrastructure.Importers;
 using CryptoTaxBR.Infrastructure.Persistence;
@@ -21,6 +23,8 @@ public static class InfrastructureServiceCollectionExtensions
             ?? throw new InvalidOperationException(
                 "Connection string 'DefaultConnection' is not configured.");
 
+        services.AddMemoryCache();
+
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString));
 
@@ -37,6 +41,16 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IExchangeCsvImporter, BinanceSpotTradeImporter>();
         services.AddScoped<IExchangeCsvImporterResolver, ExchangeCsvImporterResolver>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.Configure<CoinGeckoOptions>(configuration.GetSection(CoinGeckoOptions.SectionName));
+        services.AddHttpClient<CoinGeckoMarketPriceProvider>((sp, client) =>
+            {
+                var baseUrl = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CoinGeckoOptions>>().Value.BaseUrl;
+                client.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .RemoveAllLoggers();
+        services.AddTransient<IMarketPriceProvider>(sp => sp.GetRequiredService<CoinGeckoMarketPriceProvider>());
 
         services.Configure<EtherscanOptions>(configuration.GetSection(EtherscanOptions.SectionName));
         services.AddHttpClient<EtherscanExplorerClient>(client =>

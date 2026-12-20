@@ -1,0 +1,200 @@
+@page "/portfolio"
+@using CryptoTaxBR.Application.Features.Portfolio
+@inject GetCurrentPortfolioHandler GetPortfolio
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>Posição atual — CryptoTax BR</PageTitle>
+
+<main class="catalog portfolio-page">
+    <header class="page-header">
+        <h1>Posição atual (portfolio)</h1>
+        <p class="hint">
+            Saldos abertos pela contabilidade (custo médio ponderado), com cotação de mercado em BRL via CoinGecko (cache ~8 min).
+            Preços dependem do mapeamento do ativo; ativos sem correspondência exibem <em>preço indisponível</em>.
+            Lucro/prejuízo não realizado compara valor de mercado ao custo contábil conhecido — não é base de cálculo de IR.
+        </p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
+    }
+
+    <div class="toolbar">
+        <button type="button" class="primary" @onclick="LoadAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Atualizar posição
+        </button>
+        <a class="ghost" href="/accounting">Ir para contabilidade</a>
+    </div>
+
+    @if (ActiveOwner.OwnerId is null)
+    {
+        <div class="empty-state">
+            <strong>Nenhum titular selecionado</strong>
+            Selecione um titular na barra superior ou cadastre carteiras em <a href="/wallets">Carteiras</a>.
+        </div>
+    }
+    else if (response is null && !busy)
+    {
+        <div class="empty-state">
+            <strong>Posição não carregada</strong>
+            Clique em Atualizar posição para calcular saldos e buscar cotações.
+        </div>
+    }
+    else if (response is not null)
+    {
+        <section class="result-hero">
+            <div>
+                <div class="hero-label">Valor de mercado (parcial)</div>
+                <div class="hero-value">@FormatMoneyOrDash(response.TotalMarketValueBrl)</div>
+            </div>
+            <div class="hint" style="margin:0;text-align:right;">
+                Atualizado em @response.AsOf.ToLocalTime().ToString("g")<br />
+                Custo contábil total: @FormatBrl(response.TotalCostBasisBrl)
+            </div>
+        </section>
+
+        <div class="stat-cards">
+            <div class="stat-card">
+                <div class="label">Ativos com saldo</div>
+                <div class="value">@response.Positions.Count</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Custo total (R$)</div>
+                <div class="value">@FormatBrl(response.TotalCostBasisBrl)</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Lucro/prejuízo não realizado</div>
+                <div class="value @PnlClass(response.TotalUnrealizedProfitOrLossBrl)">
+                    @FormatMoneyOrDash(response.TotalUnrealizedProfitOrLossBrl)
+                </div>
+            </div>
+        </div>
+
+        @if (response.Warnings.Count > 0)
+        {
+            <h2>Avisos</h2>
+            <ul class="warnings-list">
+                @foreach (var warning in response.Warnings)
+                {
+                    <li>@warning</li>
+                }
+            </ul>
+        }
+
+        <h2>Ativos</h2>
+        @if (response.Positions.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Sem saldo em criptoativos</strong>
+                Importe transações ou sincronize carteiras para ver posições aqui.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Ativo</th>
+                            <th class="num">Quantidade</th>
+                            <th class="num">Custo médio (R$)</th>
+                            <th class="num">Custo total (R$)</th>
+                            <th class="num">Preço mercado (R$)</th>
+                            <th class="num">Valor mercado (R$)</th>
+                            <th class="num">L/P não realizado</th>
+                            <th class="num">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in response.Positions)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@row.AssetSymbol</strong>
+                                    <div class="hint">@row.AssetName</div>
+                                </td>
+                                <td class="num">@FormatQuantity(row.Quantity)</td>
+                                <td class="num">@(row.CostBasisKnown ? FormatBrl(row.AverageUnitCostBrl) : "—")</td>
+                                <td class="num">@(row.CostBasisKnown ? FormatBrl(row.CostBasisBrl) : "—")</td>
+                                <td class="num">@(row.MarketPriceAvailable ? FormatBrl(row.MarketPriceBrl!.Value) : "indisponível")</td>
+                                <td class="num">@FormatMoneyOrDash(row.MarketValueBrl)</td>
+                                <td class="num @PnlClass(row.UnrealizedProfitOrLossBrl)">@FormatMoneyOrDash(row.UnrealizedProfitOrLossBrl)</td>
+                                <td class="num @PnlClass(row.UnrealizedProfitOrLossBrl)">@FormatPercentOrDash(row.UnrealizedProfitOrLossPercent)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</main>
+
+@code {
+    private GetCurrentPortfolioResponse? response;
+    private bool busy;
+    private string? statusMessage;
+    private bool statusOk = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            response = null;
+            statusMessage = null;
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await GetPortfolio.HandleAsync(
+                new GetCurrentPortfolioQuery(ownerId),
+                CancellationToken.None);
+
+            statusOk = result.IsSuccess;
+            if (result.IsSuccess && result.Value is not null)
+            {
+                response = result.Value;
+                statusMessage = null;
+            }
+            else
+            {
+                response = null;
+                statusMessage = result.Error?.Message ?? "Falha ao carregar a posição.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string FormatBrl(decimal value) => value.ToString("N2", PtBr);
+
+    private static string FormatMoneyOrDash(decimal? value) =>
+        value is null ? "—" : value.Value.ToString("N2", PtBr);
+
+    private static string FormatQuantity(decimal value) =>
+        value.ToString("G29", PtBr);
+
+    private static string FormatPercentOrDash(decimal? value) =>
+        value is null ? "—" : $"{value.Value:N2} %";
+
+    private static string? PnlClass(decimal? value) =>
+        value switch
+        {
+            > 0.005m => "pnl-positive",
+            < -0.005m => "pnl-negative",
+            _ => null
+        };
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}

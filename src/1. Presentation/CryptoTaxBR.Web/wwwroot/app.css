@@ -799,6 +799,16 @@ button.ghost {
     font-variant-numeric: tabular-nums;
 }
 
+.pnl-positive {
+    color: var(--color-success);
+    font-weight: 600;
+}
+
+.pnl-negative {
+    color: var(--color-danger);
+    font-weight: 600;
+}
+
 .accounting-page .result-gain {
     color: var(--color-success);
     font-weight: 600;
