@@ -9,7 +9,8 @@ public sealed record OwnTransferPairCandidate(
     OwnTransferLegCandidate Outgoing,
     OwnTransferLegCandidate Incoming,
     decimal ConfidenceScore,
-    string EvidenceJson);
+    string EvidenceJson,
+    TransferMatchMethod MatchMethod);
 
 public static class OwnTransferMatcher
 {
@@ -17,11 +18,13 @@ public static class OwnTransferMatcher
         IReadOnlyList<OwnTransferLegCandidate> outgoingLegs,
         IReadOnlyList<OwnTransferLegCandidate> incomingLegs,
         decimal quantityTolerancePercent,
-        TimeSpan timeWindow)
+        TimeSpan timeWindow,
+        IReadOnlySet<(Guid OutgoingTransactionId, Guid IncomingTransactionId)>? blockedPairs = null)
     {
         var toleranceRatio = quantityTolerancePercent / 100m;
         var availableIncoming = incomingLegs.ToList();
         var pairs = new List<OwnTransferPairCandidate>();
+        blockedPairs ??= new HashSet<(Guid, Guid)>();
 
         var orderedOutgoing = outgoingLegs
             .OrderBy(leg => leg.OccurredAt)
@@ -32,10 +35,16 @@ public static class OwnTransferMatcher
             OwnTransferLegCandidate? bestIncoming = null;
             decimal bestConfidence = -1m;
             string? bestEvidence = null;
+            TransferMatchMethod bestMethod = TransferMatchMethod.AmountTime;
 
             foreach (var incoming in availableIncoming)
             {
                 if (incoming.AssetId != outgoing.AssetId)
+                {
+                    continue;
+                }
+
+                if (blockedPairs.Contains((outgoing.TransactionId, incoming.TransactionId)))
                 {
                     continue;
                 }
@@ -60,7 +69,14 @@ public static class OwnTransferMatcher
                     continue;
                 }
 
-                var confidence = ComputeConfidence(relativeDelta, toleranceRatio, absTimeDelta, timeWindow);
+                var (confidence, method, reasons) = ComputeConfidenceWithSignals(
+                    outgoing,
+                    incoming,
+                    relativeDelta,
+                    toleranceRatio,
+                    absTimeDelta,
+                    timeWindow);
+
                 if (confidence <= bestConfidence)
                 {
                     continue;
@@ -68,7 +84,8 @@ public static class OwnTransferMatcher
 
                 bestIncoming = incoming;
                 bestConfidence = confidence;
-                bestEvidence = BuildEvidenceJson(outgoing, incoming, relativeDelta, timeDelta);
+                bestMethod = method;
+                bestEvidence = BuildEvidenceJson(outgoing, incoming, relativeDelta, timeDelta, reasons);
             }
 
             if (bestIncoming is null)
@@ -76,32 +93,30 @@ public static class OwnTransferMatcher
                 continue;
             }
 
-            pairs.Add(new OwnTransferPairCandidate(outgoing, bestIncoming, bestConfidence, bestEvidence!));
+            pairs.Add(new OwnTransferPairCandidate(outgoing, bestIncoming, bestConfidence, bestEvidence!, bestMethod));
             availableIncoming.Remove(bestIncoming);
         }
 
         return pairs;
     }
 
-    public static TransferMatch CreateAcceptedMatch(
+    public static TransferMatch CreateSuggestedMatch(
         Guid ownerId,
         OwnTransferPairCandidate pair,
-        DateTimeOffset acceptedAt)
-    {
-        var match = TransferMatch.CreateSuggested(
+        decimal reviewThreshold = OwnTransferMatchingSettings.ReviewThreshold) =>
+        TransferMatch.CreateForReview(
             Guid.NewGuid(),
             ownerId,
             pair.Outgoing.TransactionId,
             pair.Incoming.TransactionId,
-            TransferMatchMethod.AmountTime,
+            pair.MatchMethod,
             pair.ConfidenceScore,
-            pair.EvidenceJson);
+            pair.EvidenceJson,
+            reviewThreshold);
 
-        match.Accept(acceptedAt, reviewerNotes: "Auto-matched by amount and time window.");
-        return match;
-    }
-
-    private static decimal ComputeConfidence(
+    private static (decimal Confidence, TransferMatchMethod Method, IReadOnlyList<string> Reasons) ComputeConfidenceWithSignals(
+        OwnTransferLegCandidate outgoing,
+        OwnTransferLegCandidate incoming,
         decimal relativeQuantityDelta,
         decimal toleranceRatio,
         TimeSpan absTimeDelta,
@@ -119,29 +134,92 @@ public static class OwnTransferMatcher
         var timeRatio = (decimal)absTimeDelta.TotalHours / timeWindowHours;
         var timeScore = 1m - Clamp(timeRatio, 0m, 1m);
 
-        return Clamp((quantityScore * 0.7m) + (timeScore * 0.3m), 0m, 1m);
+        var baseScore = Clamp((quantityScore * 0.55m) + (timeScore * 0.25m), 0m, 1m);
+        var reasons = new List<string>
+        {
+            "Mesmo ativo.",
+            "Quantidade dentro da tolerância configurada.",
+            "Data/hora dentro da janela configurada.",
+        };
+
+        var method = TransferMatchMethod.AmountTime;
+        var bonus = 0m;
+
+        if (HasMatchingHash(outgoing.TransactionHash, incoming.TransactionHash))
+        {
+            bonus += 0.25m;
+            method = TransferMatchMethod.Hash;
+            reasons.Add("Mesmo hash de transação on-chain.");
+        }
+
+        if (outgoing.NetworkId is Guid outgoingNetwork
+            && incoming.NetworkId is Guid incomingNetwork
+            && outgoingNetwork == incomingNetwork)
+        {
+            bonus += 0.08m;
+            reasons.Add("Mesma rede (NetworkId).");
+        }
+
+        if (outgoing.WalletId is Guid outgoingWallet
+            && incoming.WalletId is Guid incomingWallet
+            && outgoingWallet != incomingWallet)
+        {
+            bonus += 0.07m;
+            reasons.Add("Carteiras diferentes do mesmo titular (transferência interna típica).");
+        }
+        else if (outgoing.WalletId is Guid singleWallet
+                 && incoming.WalletId is Guid otherWallet
+                 && singleWallet == otherWallet)
+        {
+            bonus += 0.03m;
+            reasons.Add("Mesma carteira vinculada nas duas transações.");
+        }
+
+        if (outgoing.WalletId is not null && incoming.WalletId is not null)
+        {
+            reasons.Add("Ambas as transações têm carteira identificada.");
+        }
+
+        return (Clamp(baseScore + bonus, 0m, 1m), method, reasons);
+    }
+
+    private static bool HasMatchingHash(string? outgoingHash, string? incomingHash)
+    {
+        if (string.IsNullOrWhiteSpace(outgoingHash) || string.IsNullOrWhiteSpace(incomingHash))
+        {
+            return false;
+        }
+
+        return string.Equals(
+            outgoingHash.Trim(),
+            incomingHash.Trim(),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     private static string BuildEvidenceJson(
         OwnTransferLegCandidate outgoing,
         OwnTransferLegCandidate incoming,
         decimal relativeQuantityDelta,
-        TimeSpan timeDelta)
+        TimeSpan timeDelta,
+        IReadOnlyList<string> reasons)
     {
         var payload = new
         {
             outgoingLegId = outgoing.LegId,
             incomingLegId = incoming.LegId,
+            outgoingTransactionId = outgoing.TransactionId,
+            incomingTransactionId = incoming.TransactionId,
             outgoingQuantity = outgoing.Quantity,
             incomingQuantity = incoming.Quantity,
+            outgoingNetworkId = outgoing.NetworkId,
+            incomingNetworkId = incoming.NetworkId,
+            outgoingWalletId = outgoing.WalletId,
+            incomingWalletId = incoming.WalletId,
+            outgoingTransactionHash = outgoing.TransactionHash,
+            incomingTransactionHash = incoming.TransactionHash,
             relativeQuantityDeltaPercent = relativeQuantityDelta * 100m,
             timeDeltaHours = (decimal)timeDelta.TotalHours,
-            reasons = new[]
-            {
-                "Same asset identity.",
-                "Quantity within configured tolerance.",
-                "Timestamp within configured time window.",
-            },
+            reasons,
         };
 
         return JsonSerializer.Serialize(payload);

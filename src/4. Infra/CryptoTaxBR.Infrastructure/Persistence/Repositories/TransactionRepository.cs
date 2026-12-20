@@ -42,7 +42,10 @@ public sealed class TransactionRepository(AppDbContext dbContext) : ITransaction
                 leg.Quantity,
                 transaction.OccurredAt,
                 transaction.TransactionType,
-                leg.Direction);
+                leg.Direction,
+                transaction.NetworkId,
+                transaction.AccountId,
+                transaction.TransactionHash);
 
         return await query.AsNoTracking().ToListAsync(cancellationToken);
     }

@@ -6,11 +6,39 @@ public sealed record ReconcileOwnTransfersCommand(
     int TimeWindowHours = 48);
 
 public sealed record ReconcileOwnTransfersResponse(
-    int MatchesCreated,
+    int SuggestionsCreated,
+    int HighConfidenceSuggestedCount,
+    int NeedsReviewCount,
     int OutgoingLegsConsidered,
     int IncomingLegsConsidered,
     int UnmatchedOutgoingLegs,
     int UnmatchedIncomingLegs);
+
+public sealed record ListTransferMatchSuggestionsQuery(Guid OwnerId);
+
+public sealed record TransferMatchLegSummaryResponse(
+    Guid TransactionId,
+    DateTimeOffset OccurredAt,
+    string TransactionType,
+    string? WalletName,
+    string AssetSymbol,
+    decimal Quantity,
+    string? TransactionHash);
+
+public sealed record TransferMatchSuggestionResponse(
+    Guid MatchId,
+    string Status,
+    decimal? ConfidenceScore,
+    string MatchMethod,
+    TransferMatchLegSummaryResponse Outgoing,
+    TransferMatchLegSummaryResponse Incoming,
+    IReadOnlyList<string> EvidenceReasons);
+
+public sealed record AcceptTransferMatchCommand(Guid OwnerId, Guid MatchId, string? ReviewerNotes);
+
+public sealed record RejectTransferMatchCommand(Guid OwnerId, Guid MatchId, string? ReviewerNotes);
+
+public sealed record ReviewTransferMatchResponse(Guid MatchId, string Status);
 
 public sealed record ListTransactionsQuery(Guid OwnerId);
 

@@ -1060,6 +1060,171 @@ button.ghost {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 35%, transparent);
 }
 
+.reconciliation-page .reconciliation-toolbar {
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.reconciliation-page .reconciliation-pending-hint {
+    margin-bottom: 0.75rem;
+}
+
+.reconciliation-page .reconciliation-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.15rem;
+    margin-bottom: 1rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.reconciliation-page .reconciliation-card--review {
+    border-color: var(--color-warning-border, #fcd34d);
+    background: var(--color-warning-bg, #fffbeb);
+}
+
+.reconciliation-page .reconciliation-card__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+}
+
+.reconciliation-page .reconciliation-confidence {
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.reconciliation-page .reconciliation-pair {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.75rem;
+    align-items: start;
+    margin-bottom: 0.85rem;
+}
+
+.reconciliation-page .reconciliation-leg__label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.reconciliation-page .reconciliation-leg strong {
+    display: block;
+    font-family: var(--font-mono);
+}
+
+.reconciliation-page .reconciliation-arrow {
+    align-self: center;
+    font-size: 1.25rem;
+    color: var(--color-text-muted);
+    padding-top: 1.25rem;
+}
+
+.reconciliation-page .reconciliation-evidence {
+    margin-bottom: 0.85rem;
+    font-size: 0.875rem;
+}
+
+.reconciliation-page .reconciliation-evidence ul {
+    margin: 0.35rem 0 0;
+    padding-left: 1.1rem;
+}
+
+.reconciliation-page .reconciliation-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.reconciliation-page .mono {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+}
+
+.manual-page .manual-disclaimer {
+    margin-bottom: 1.25rem;
+}
+
+.manual-page .manual-toc {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.15rem;
+    margin-bottom: 2rem;
+}
+
+.manual-page .manual-toc__title {
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+}
+
+.manual-page .manual-toc ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 0.875rem;
+}
+
+.manual-page .manual-toc li + li {
+    margin-top: 0.35rem;
+}
+
+.manual-page .manual-section {
+    margin-bottom: 2.25rem;
+    scroll-margin-top: 1rem;
+}
+
+.manual-page .manual-section > h2 {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 0.35rem;
+}
+
+.manual-page .manual-block {
+    margin-bottom: 1.35rem;
+}
+
+.manual-page .manual-block h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.0625rem;
+}
+
+.manual-page .manual-block p {
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+}
+
+.manual-page .manual-block ul,
+.manual-page .manual-steps {
+    margin: 0.35rem 0 0.65rem;
+    padding-left: 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+}
+
+.manual-page .manual-steps li + li {
+    margin-top: 0.35rem;
+}
+
+@media (max-width: 720px) {
+    .reconciliation-page .reconciliation-pair {
+        grid-template-columns: 1fr;
+    }
+
+    .reconciliation-page .reconciliation-arrow {
+        padding: 0;
+        text-align: center;
+    }
+}
+
 @media (max-width: 640px) {
     .app-header-inner {
         flex-direction: column;

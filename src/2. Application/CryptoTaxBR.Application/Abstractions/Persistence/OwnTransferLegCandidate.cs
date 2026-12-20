@@ -9,4 +9,7 @@ public sealed record OwnTransferLegCandidate(
     decimal Quantity,
     DateTimeOffset OccurredAt,
     TransactionType TransactionType,
-    LegDirection Direction);
+    LegDirection Direction,
+    Guid? NetworkId = null,
+    Guid? WalletId = null,
+    string? TransactionHash = null);

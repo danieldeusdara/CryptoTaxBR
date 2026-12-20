@@ -1,0 +1,184 @@
+@page "/manual"
+@page "/ajuda"
+
+<PageTitle>Manual — CryptoTax BR</PageTitle>
+
+<main class="catalog manual-page">
+    <header class="page-header">
+        <h1>Manual e ajuda</h1>
+        <p class="hint">
+            Guia de uso do CryptoTax BR e resumo das regras fiscais de criptoativos que o sistema aplica hoje.
+            Leia os avisos antes de declarar ou pagar impostos.
+        </p>
+    </header>
+
+    <p class="alert alert-error manual-disclaimer" role="note">
+        <strong>Ferramenta de apoio, não declaração oficial.</strong>
+        Os números e JSON exportados ajudam na preparação, mas a validação final deve ser feita por contador
+        ou profissional habilitado. O CryptoTax BR não substitui GCAP, DARF, DeCripto ou a declaração IRPF na Receita Federal.
+    </p>
+
+    <nav class="manual-toc" aria-label="Índice do manual">
+        <h2 class="manual-toc__title">Neste manual</h2>
+        <ul>
+            <li><a href="#como-usar">Como usar o sistema</a></li>
+            <li><a href="#fluxo-recomendado">Fluxo recomendado</a></li>
+            <li><a href="#regras-fiscais">Regras fiscais importantes (Brasil)</a></li>
+            <li><a href="#exportacoes">Exportações JSON</a></li>
+            <li><a href="#dashboard">Dashboard</a></li>
+        </ul>
+    </nav>
+
+    <section id="como-usar" class="manual-section">
+        <h2>Como usar o sistema</h2>
+
+        <article id="config-inicial" class="manual-block">
+            <h3>Configuração inicial</h3>
+            <p>Cadastre o <strong>titular</strong> (proprietário dos ativos), as <strong>redes</strong> e os <strong>ativos</strong> que você utiliza, depois as <strong>carteiras</strong> (exchange ou endereço on-chain).</p>
+            <ul>
+                <li>Em cada carteira, defina o <strong>escopo fiscal</strong> (Nacional, Exterior ou Blockchain) antes de recalcular a contabilidade.</li>
+                <li>O titular ativo fica selecionado na barra superior e vale para todas as telas.</li>
+            </ul>
+            <p><a href="/wallets">Ir para Carteiras →</a> · <a href="/networks">Redes →</a> · <a href="/assets">Ativos →</a></p>
+        </article>
+
+        <article id="importar-csv" class="manual-block">
+            <h3>Importar CSV da Binance</h3>
+            <p>Envie o arquivo de histórico exportado da exchange. O sistema preserva o registro bruto e normaliza as transações para a contabilidade.</p>
+            <p class="hint">Exemplo: após importar, confira em <strong>Transações</strong> se os tipos e quantidades batem com o extrato.</p>
+            <p><a href="/imports">Ir para Importações →</a></p>
+        </article>
+
+        <article id="sincronizar-blockchain" class="manual-block">
+            <h3>Sincronizar blockchain</h3>
+            <p>Em <strong>Carteiras</strong>, use o botão de sincronização na carteira com endereço on-chain (somente leitura; nunca informe seed phrase ou chave privada).</p>
+            <p><a href="/wallets">Ir para Carteiras →</a></p>
+        </article>
+
+        <article id="own-transfers" class="manual-block">
+            <h3>Revisar e classificar OwnTransfers</h3>
+            <p>Transferências entre <strong>suas</strong> carteiras não devem ser tratadas como venda. O matching sugere pares saída → entrada; você <strong>aceita ou rejeita</strong> em Reconciliação.</p>
+            <ul>
+                <li><strong>Sugerir OwnTransfer</strong> em Transações ou <strong>Rodar matching novamente</strong> em Reconciliação.</li>
+                <li>Confiança abaixo de 75% exige revisão mais cuidadosa.</li>
+                <li>Só após <strong>aceitar</strong> as transações viram OwnTransfer na contabilidade.</li>
+            </ul>
+            <p><a href="/reconciliacao">Ir para Reconciliação →</a> · <a href="/transactions">Transações →</a></p>
+        </article>
+
+        <article id="valuation-manual" class="manual-block">
+            <h3>Valuation manual (valores em BRL)</h3>
+            <p>Swaps cripto-cripto e outros disposals sem cotação automática podem ficar <strong>incompletos</strong> até você informar o valor em reais da perna relevante.</p>
+            <ul>
+                <li>Use a seção <strong>Valorar alienações incompletas</strong> em Transações.</li>
+                <li>Após salvar, <strong>recalcule a contabilidade</strong> para aplicar o valor nos disposals.</li>
+            </ul>
+            <p><a href="/transactions#valorar-alienacoes">Ir para valuation em Transações →</a></p>
+        </article>
+
+        <article id="contabilidade" class="manual-block">
+            <h3>Recalcular contabilidade</h3>
+            <p>Processa todas as transações do titular com <strong>custo médio ponderado</strong>, gera disposals e saldos de lotes. Rode sempre depois de importar, aceitar OwnTransfers ou salvar valores em BRL.</p>
+            <p><a href="/accounting">Ir para Contabilidade →</a></p>
+        </article>
+
+        <article id="resumo-mensal" class="manual-block">
+            <h3>Gerar resumo mensal</h3>
+            <p>Agrega a contabilidade por mês (nacional e exterior), com bases para GCAP, DARF e DeCripto quando aplicável.</p>
+            <p><a href="/resumo">Ir para Resumo mensal →</a></p>
+        </article>
+
+        <article id="irpf-posicao" class="manual-block">
+            <h3>Posição de bens IRPF (31/12)</h3>
+            <p>Gera a prévia de <strong>Bens e Direitos</strong> na data de 31/12 do ano-calendário, com quantidade e custo médio de aquisição em reais por ativo/carteira.</p>
+            <p><a href="/irpf">Ir para IRPF →</a></p>
+        </article>
+    </section>
+
+    <section id="fluxo-recomendado" class="manual-section">
+        <h2>Fluxo recomendado</h2>
+        <ol class="manual-steps">
+            <li>Cadastrar titular, redes, ativos e carteiras (com escopo fiscal).</li>
+            <li>Importar CSV e/ou sincronizar blockchain.</li>
+            <li>Reconciliar OwnTransfers e valorar alienações incompletas.</li>
+            <li>Recalcular contabilidade.</li>
+            <li>Calcular resumo mensal.</li>
+            <li>Gerar documentos estruturados e exportar JSON, se necessário.</li>
+            <li>Gerar posição IRPF para o ano-calendário declarado.</li>
+        </ol>
+        <p>O <a href="/">Dashboard</a> mostra alertas (valuation pendente, escopo fiscal) e o atalho <strong>Recalcular tudo</strong> (contabilidade + resumo mensal).</p>
+    </section>
+
+    <section id="regras-fiscais" class="manual-section">
+        <h2>Regras fiscais importantes (Brasil)</h2>
+        <p class="hint">Resumo alinhado à lógica implementada no CryptoTax BR. Normas podem mudar; confirme com fonte oficial e assessoria.</p>
+
+        <article class="manual-block">
+            <h3>Nacional (exchange BR + autocustódia / blockchain no Brasil)</h3>
+            <ul>
+                <li><strong>Isenção mensal</strong>: até <strong>R$ 35.000,00</strong> em alienações no mercado nacional, por mês — quando aplicável na apuração do resumo.</li>
+                <li><strong>Acima do limite</strong>: imposto de <strong>15%</strong> sobre o <strong>ganho de capital</strong> (não sobre o valor total vendido).</li>
+            </ul>
+        </article>
+
+        <article class="manual-block">
+            <h3>Exterior (exchanges no exterior)</h3>
+            <ul>
+                <li><strong>15%</strong> sobre o ganho de capital, <strong>sem</strong> a isenção mensal de R$ 35.000 aplicada ao bloco nacional.</li>
+            </ul>
+        </article>
+
+        <article class="manual-block">
+            <h3>Crypto-to-crypto</h3>
+            <p>Trocar um criptoativo por outro é <strong>alienação</strong> do ativo que <strong>sai</strong>. É preciso valor em reais (automático ou manual) para apurar ganho/prejuízo na contabilidade.</p>
+        </article>
+
+        <article class="manual-block">
+            <h3>OwnTransfer</h3>
+            <p>Transferência entre carteiras do <strong>mesmo titular</strong> <strong>não</strong> gera alienação tributável quando classificada como OwnTransfer no sistema.</p>
+        </article>
+
+        <article class="manual-block">
+            <h3>Custo médio ponderado</h3>
+            <p>O sistema usa <strong>custo médio ponderado</strong> para custo de aquisição e disposals, inclusive na posição de bens do IRPF.</p>
+        </article>
+
+        <article class="manual-block">
+            <h3>IN 2291 / DeCripto</h3>
+            <p>A partir de <strong>07/2026</strong>, o resumo mensal pode incluir bases <strong>IN 2291</strong> (Exchange e Blockchain) para apoio ao conteúdo <strong>DeCripto</strong>. O JSON exportado é estruturado; não é o arquivo oficial da Receita.</p>
+        </article>
+
+        <article class="manual-block">
+            <h3>IRPF — Bens e Direitos (31/12)</h3>
+            <p>Na ficha de bens, criptoativos usam códigos como no domínio do sistema:</p>
+            <ul>
+                <li><strong>Código 1</strong> — Bitcoin</li>
+                <li><strong>Código 2</strong> — Outras criptomoedas</li>
+            </ul>
+            <p>A posição usa custo médio de aquisição em reais na data de referência 31/12.</p>
+        </article>
+    </section>
+
+    <section id="exportacoes" class="manual-section">
+        <h2>Exportações JSON</h2>
+        <p>Arquivos <strong>estruturados</strong> para conferência e integração; nomes típicos:</p>
+        <ul>
+            <li><code>gcap-{ano}-{mês}.json</code> — ganho de capital mensal (nacional)</li>
+            <li><code>darf-{ano}-{mês}.json</code> — dados de pagamento (código de receita, valor, vencimento)</li>
+            <li><code>decripto-{ano}-{mês}.json</code> — bases IN 2291 e exterior</li>
+            <li><code>irpf-posicao-bens-{ano}.json</code> — linhas de bens em 31/12</li>
+        </ul>
+        <p>Gere GCAP/DARF/DeCripto no <a href="/resumo">Resumo</a> (prévia + <strong>Exportar JSON</strong>). Exporte IRPF na página <a href="/irpf">IRPF</a>.</p>
+    </section>
+
+    <section id="dashboard" class="manual-section">
+        <h2>Dashboard</h2>
+        <p>Visão do titular ativo: totais fiscais do ano, posição IRPF resumida, <strong>alertas acionáveis</strong> e atalhos.</p>
+        <ul>
+            <li>Alienações sem valor em R$ → link para valuation em Transações.</li>
+            <li>Carteiras sem escopo fiscal → link para Carteiras.</li>
+            <li><strong>Recalcular tudo</strong> — contabilidade e resumo mensal em sequência.</li>
+        </ul>
+        <p><a href="/">Abrir Dashboard →</a></p>
+    </section>
+</main>

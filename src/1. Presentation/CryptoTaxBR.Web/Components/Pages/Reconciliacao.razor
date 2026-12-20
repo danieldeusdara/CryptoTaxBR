@@ -1,0 +1,339 @@
+@page "/reconciliacao"
+@using CryptoTaxBR.Application.Features.Accounting
+@using CryptoTaxBR.Application.Features.Reconciliation
+@inject ListTransferMatchSuggestionsHandler ListSuggestions
+@inject AcceptTransferMatchHandler AcceptMatch
+@inject RejectTransferMatchHandler RejectMatch
+@inject ReconcileOwnTransfersHandler RunMatching
+@inject CalculateAccountingHandler CalculateAccounting
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>Reconciliação OwnTransfer</PageTitle>
+
+<main class="catalog reconciliation-page">
+    <header class="page-header">
+        <h1>Reconciliação OwnTransfer</h1>
+        <p class="hint">
+            Revise pares sugeridos de saída → entrada entre suas carteiras. Aceitar marca as transações como OwnTransfer
+            (sem alienação tributável). Matches com confiança abaixo de 75% ficam em revisão obrigatória.
+        </p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
+    }
+
+    @if (promptRecalculateAccounting)
+    {
+        <div class="ux-action-banner" role="region" aria-label="Recalcular contabilidade">
+            <p>Há alterações em OwnTransfer. Recalcule a contabilidade para atualizar disposals e saldos.</p>
+            <div class="ux-action-banner__buttons">
+                <button type="button" class="primary" disabled="@busy" @onclick="RecalculateAccountingAsync">
+                    Recalcular contabilidade
+                </button>
+                <button type="button" class="ghost" disabled="@busy" @onclick="() => promptRecalculateAccounting = false">
+                    Depois
+                </button>
+            </div>
+        </div>
+    }
+
+    <section class="toolbar reconciliation-toolbar">
+        <label>
+            Tolerância de quantidade (%)
+            <input @bind="tolerancePercentText" inputmode="decimal" disabled="@busy" />
+        </label>
+        <label>
+            Janela de tempo (horas)
+            <input @bind="timeWindowHoursText" inputmode="numeric" disabled="@busy" />
+        </label>
+        <button type="button"
+                class="primary"
+                disabled="@(busy || ActiveOwner.OwnerId is null)"
+                @onclick="RunMatchingAsync">
+            Rodar matching novamente
+        </button>
+        <button type="button" class="ghost" disabled="@(busy || ActiveOwner.OwnerId is null)" @onclick="LoadAsync">
+            Atualizar lista
+        </button>
+        <a class="dashboard-link" href="/transactions">Transações →</a>
+    </section>
+
+    @if (ActiveOwner.OwnerId is null)
+    {
+        <p class="alert alert-error">Selecione um titular ativo na barra superior.</p>
+    }
+    else if (suggestions.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>Nenhuma sugestão pendente</strong>
+            Rode o matching para gerar pares ou revise se já aceitou/rejeitou todas as sugestões.
+        </div>
+    }
+    else
+    {
+        <p class="hint reconciliation-pending-hint">
+            @suggestions.Count sugestão(ões) aguardando decisão.
+        </p>
+
+        @foreach (var row in suggestions)
+        {
+            <article class="reconciliation-card @(row.Status.Contains("Revisão", StringComparison.Ordinal) ? "reconciliation-card--review" : null)">
+                <header class="reconciliation-card__header">
+                    <div>
+                        <span class="badge @GetStatusBadgeClass(row.Status)">@row.Status</span>
+                        <span class="badge badge-neutral">@row.MatchMethod</span>
+                    </div>
+                    <strong class="reconciliation-confidence" title="Confiança do matching">
+                        @(row.ConfidenceScore is decimal score ? $"{score:P0}" : "—")
+                    </strong>
+                </header>
+
+                <div class="reconciliation-pair">
+                    <div class="reconciliation-leg">
+                        <div class="reconciliation-leg__label">Saída (Withdrawal)</div>
+                        <strong>@row.Outgoing.AssetSymbol — @FormatQuantity(row.Outgoing.Quantity)</strong>
+                        <div class="hint">@row.Outgoing.OccurredAt.ToLocalTime().ToString("g") · @row.Outgoing.TransactionType</div>
+                        <div class="hint">Carteira: @(row.Outgoing.WalletName ?? "não identificada")</div>
+                        @if (!string.IsNullOrEmpty(row.Outgoing.TransactionHash))
+                        {
+                            <div class="hint mono">Hash: @ShortHash(row.Outgoing.TransactionHash)</div>
+                        }
+                    </div>
+                    <div class="reconciliation-arrow" aria-hidden="true">→</div>
+                    <div class="reconciliation-leg">
+                        <div class="reconciliation-leg__label">Entrada (Deposit)</div>
+                        <strong>@row.Incoming.AssetSymbol — @FormatQuantity(row.Incoming.Quantity)</strong>
+                        <div class="hint">@row.Incoming.OccurredAt.ToLocalTime().ToString("g") · @row.Incoming.TransactionType</div>
+                        <div class="hint">Carteira: @(row.Incoming.WalletName ?? "não identificada")</div>
+                        @if (!string.IsNullOrEmpty(row.Incoming.TransactionHash))
+                        {
+                            <div class="hint mono">Hash: @ShortHash(row.Incoming.TransactionHash)</div>
+                        }
+                    </div>
+                </div>
+
+                <div class="reconciliation-evidence">
+                    <div class="reconciliation-leg__label">Evidência</div>
+                    <ul>
+                        @foreach (var reason in row.EvidenceReasons)
+                        {
+                            <li>@reason</li>
+                        }
+                    </ul>
+                </div>
+
+                <footer class="reconciliation-card__actions">
+                    <button type="button" class="primary" disabled="@busy" @onclick="() => AcceptAsync(row.MatchId)">
+                        Aceitar OwnTransfer
+                    </button>
+                    <button type="button" disabled="@busy" @onclick="() => RejectAsync(row.MatchId)">
+                        Rejeitar par
+                    </button>
+                </footer>
+            </article>
+        }
+    }
+</main>
+
+@code {
+    private readonly List<TransferMatchSuggestionResponse> suggestions = [];
+    private bool busy;
+    private bool statusOk = true;
+    private string? statusMessage;
+    private bool promptRecalculateAccounting;
+    private string tolerancePercentText = "0.5";
+    private string timeWindowHoursText = "48";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            suggestions.Clear();
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await ListSuggestions.HandleAsync(
+                new ListTransferMatchSuggestionsQuery(ownerId),
+                CancellationToken.None);
+
+            suggestions.Clear();
+            if (result.IsSuccess && result.Value is not null)
+            {
+                suggestions.AddRange(result.Value);
+                statusMessage = null;
+            }
+            else
+            {
+                statusOk = false;
+                statusMessage = result.Error?.Message ?? "Falha ao carregar sugestões.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RunMatchingAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        if (!decimal.TryParse(tolerancePercentText, out var tolerance) || tolerance < 0m)
+        {
+            SetStatus("Informe uma tolerância válida (ex.: 0,5).", false);
+            return;
+        }
+
+        if (!int.TryParse(timeWindowHoursText, out var hours) || hours <= 0)
+        {
+            SetStatus("Informe uma janela de tempo em horas válida (ex.: 48).", false);
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await RunMatching.HandleAsync(
+                new ReconcileOwnTransfersCommand(ownerId, tolerance, hours),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error?.Message ?? "Falha ao rodar matching.", false);
+                return;
+            }
+
+            var value = result.Value!;
+            SetStatus(
+                value.SuggestionsCreated == 0
+                    ? "Nenhum par novo encontrado com os critérios atuais."
+                    : $"{value.SuggestionsCreated} sugestão(ões) criada(s): {value.HighConfidenceSuggestedCount} alta confiança, {value.NeedsReviewCount} para revisão.",
+                true);
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task AcceptAsync(Guid matchId)
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await AcceptMatch.HandleAsync(
+                new AcceptTransferMatchCommand(ownerId, matchId),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error?.Message ?? "Falha ao aceitar match.", false);
+                return;
+            }
+
+            promptRecalculateAccounting = true;
+            SetStatus("OwnTransfer aceito. As duas transações foram marcadas como transferência própria.", true);
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RejectAsync(Guid matchId)
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await RejectMatch.HandleAsync(
+                new RejectTransferMatchCommand(ownerId, matchId),
+                CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                SetStatus(result.Error?.Message ?? "Falha ao rejeitar match.", false);
+                return;
+            }
+
+            SetStatus("Par rejeitado. O matching não sugerirá este par novamente.", true);
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RecalculateAccountingAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await CalculateAccounting.HandleAsync(
+                new CalculateAccountingCommand(ownerId),
+                CancellationToken.None);
+
+            statusOk = result.IsSuccess;
+            statusMessage = result.IsSuccess
+                ? "Contabilidade recalculada com os OwnTransfers aceitos."
+                : result.Error?.Message ?? "Falha ao recalcular contabilidade.";
+            if (result.IsSuccess)
+            {
+                promptRecalculateAccounting = false;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void SetStatus(string message, bool ok)
+    {
+        statusMessage = message;
+        statusOk = ok;
+    }
+
+    private static string FormatQuantity(decimal value) =>
+        value.ToString("G29", PtBr);
+
+    private static string ShortHash(string hash) =>
+        hash.Length > 14 ? hash[..8] + "…" + hash[^6..] : hash;
+
+    private static string? GetStatusBadgeClass(string status) =>
+        status.Contains("Revisão", StringComparison.Ordinal) ? "badge-warning" : "badge-neutral";
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}

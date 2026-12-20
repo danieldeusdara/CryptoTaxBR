@@ -85,6 +85,42 @@ public sealed class TransferMatch : Entity
             reviewerNotes: null);
     }
 
+    public static TransferMatch CreateForReview(
+        Guid id,
+        Guid ownerId,
+        Guid outgoingTransactionId,
+        Guid incomingTransactionId,
+        TransferMatchMethod matchMethod,
+        decimal? confidenceScore,
+        string? evidenceJson,
+        decimal reviewThreshold = 0.75m)
+    {
+        ValidateTransactionPair(ownerId, outgoingTransactionId, incomingTransactionId);
+        ValidateMatchMethod(matchMethod);
+
+        if (confidenceScore is < 0m or > 1m)
+        {
+            throw new DomainException("ConfidenceScoreInvalid", "Confidence score must be between 0 and 1.");
+        }
+
+        var status = confidenceScore is null || confidenceScore < reviewThreshold
+            ? TransferMatchStatus.NeedsReview
+            : TransferMatchStatus.Suggested;
+
+        return new TransferMatch(
+            id,
+            Guard.Required(ownerId, "OwnerIdRequired", "Owner id is required."),
+            outgoingTransactionId,
+            incomingTransactionId,
+            status,
+            matchMethod,
+            confidenceScore,
+            Guard.Optional(evidenceJson),
+            matchedAt: null,
+            reviewedAt: null,
+            reviewerNotes: null);
+    }
+
     public void Accept(DateTimeOffset reviewedAt, string? reviewerNotes = null)
     {
         if (Status is TransferMatchStatus.Rejected)

@@ -56,6 +56,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SyncWalletTransactionsHandler>();
 
         services.AddScoped<ReconcileOwnTransfersHandler>();
+        services.AddScoped<ListTransferMatchSuggestionsHandler>();
+        services.AddScoped<AcceptTransferMatchHandler>();
+        services.AddScoped<RejectTransferMatchHandler>();
         services.AddScoped<ListTransactionsHandler>();
         services.AddScoped<ListIncompleteDisposalValuationsHandler>();
         services.AddScoped<UpdateTransactionLegValueBrlHandler>();

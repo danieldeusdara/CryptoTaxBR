@@ -16,8 +16,8 @@
     <header class="page-header">
         <h1>Transações</h1>
         <p class="hint">
-            Reconcilie transferências próprias ou informe valores em reais em swaps/alienações incompletas
-            (sem cotação automática). Após salvar, recalcule a contabilidade.
+            Sugira pares OwnTransfer e revise em Reconciliação antes de aceitar. Informe valores em R$ em alienações
+            incompletas. Após salvar ou aceitar matches, recalcule a contabilidade.
         </p>
     </header>
 
@@ -59,8 +59,9 @@
             <p class="alert alert-error">Selecione um titular ativo na barra superior.</p>
         }
         <button type="button" class="primary" @onclick="ReconcileAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
-            Reconciliar transferências próprias
+            Sugerir OwnTransfer
         </button>
+        <a class="dashboard-link" href="/reconciliacao">Revisar sugestões →</a>
         <button type="button" class="ghost" @onclick="RefreshAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Atualizar lista
         </button>
@@ -442,10 +443,9 @@
             {
                 statusOk = true;
                 statusMessage =
-                    $"Reconciliação concluída: {result.Value.MatchesCreated} par(es) OwnTransfer. " +
-                    $"Saídas consideradas: {result.Value.OutgoingLegsConsidered}, " +
-                    $"entradas: {result.Value.IncomingLegsConsidered}, " +
-                    $"saídas sem par: {result.Value.UnmatchedOutgoingLegs}, " +
+                    $"{result.Value.SuggestionsCreated} sugestão(ões) criada(s) " +
+                    $"({result.Value.HighConfidenceSuggestedCount} alta confiança, {result.Value.NeedsReviewCount} revisão). " +
+                    $"Revise em /reconciliacao. Saídas sem par: {result.Value.UnmatchedOutgoingLegs}, " +
                     $"entradas sem par: {result.Value.UnmatchedIncomingLegs}.";
                 await RefreshAsync();
             }

@@ -26,6 +26,22 @@ public sealed class TransferMatchTests
     }
 
     [Fact]
+    public void CreateForReview_uses_needs_review_below_threshold()
+    {
+        var match = TransferMatch.CreateForReview(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            TransferMatchMethod.AmountTime,
+            0.5m,
+            null,
+            reviewThreshold: 0.75m);
+
+        Assert.Equal(TransferMatchStatus.NeedsReview, match.Status);
+    }
+
+    [Fact]
     public void Match_rejects_same_outgoing_and_incoming_transaction()
     {
         var transactionId = Guid.NewGuid();

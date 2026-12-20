@@ -49,8 +49,7 @@ internal static class TransactionMapper
 public sealed class ReconcileOwnTransfersHandler(
     ITransactionRepository transactions,
     ITransferMatchRepository transferMatches,
-    IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    IUnitOfWork unitOfWork)
 {
     public Task<Result<ReconcileOwnTransfersResponse>> HandleAsync(
         ReconcileOwnTransfersCommand command,
@@ -76,8 +75,12 @@ public sealed class ReconcileOwnTransfersHandler(
         }
 
         var candidates = await transactions.ListOwnTransferLegCandidatesAsync(command.OwnerId, cancellationToken);
-        var acceptedMatches = await transferMatches.ListAcceptedByOwnerAsync(command.OwnerId, cancellationToken);
+        var existingMatches = await transferMatches.ListByOwnerAsync(command.OwnerId, cancellationToken);
+        var acceptedMatches = existingMatches
+            .Where(match => match.Status == TransferMatchStatus.Accepted)
+            .ToList();
         var blockedTransactionIds = BuildBlockedTransactionIds(acceptedMatches);
+        var blockedPairs = BuildBlockedPairs(existingMatches);
 
         var outgoingLegs = candidates
             .Where(leg =>
@@ -97,61 +100,61 @@ public sealed class ReconcileOwnTransfersHandler(
             outgoingLegs,
             incomingLegs,
             command.QuantityTolerancePercent,
-            TimeSpan.FromHours(command.TimeWindowHours));
+            TimeSpan.FromHours(command.TimeWindowHours),
+            blockedPairs);
 
         if (pairs.Count == 0)
         {
             return Result<ReconcileOwnTransfersResponse>.Success(
                 new ReconcileOwnTransfersResponse(
-                    MatchesCreated: 0,
+                    SuggestionsCreated: 0,
+                    HighConfidenceSuggestedCount: 0,
+                    NeedsReviewCount: 0,
                     outgoingLegs.Count,
                     incomingLegs.Count,
                     outgoingLegs.Count,
                     incomingLegs.Count));
         }
 
-        var now = timeProvider.GetUtcNow();
         var createdMatches = pairs
-            .Select(pair => OwnTransferMatcher.CreateAcceptedMatch(command.OwnerId, pair, now))
+            .Select(pair => OwnTransferMatcher.CreateSuggestedMatch(command.OwnerId, pair))
             .ToList();
-
-        var affectedTransactionIds = createdMatches
-            .SelectMany(match => new[] { match.OutgoingTransactionId, match.IncomingTransactionId })
-            .Distinct()
-            .ToList();
-
-        var affectedTransactions = await transactions.GetByIdsAsync(
-            command.OwnerId,
-            affectedTransactionIds,
-            cancellationToken);
-
-        var transactionById = affectedTransactions.ToDictionary(transaction => transaction.Id);
-        foreach (var pair in pairs)
-        {
-            if (transactionById.TryGetValue(pair.Outgoing.TransactionId, out var outgoingTransaction))
-            {
-                outgoingTransaction.MarkAsOwnTransferReconciled(pair.ConfidenceScore);
-            }
-
-            if (transactionById.TryGetValue(pair.Incoming.TransactionId, out var incomingTransaction))
-            {
-                incomingTransaction.MarkAsOwnTransferReconciled(pair.ConfidenceScore);
-            }
-        }
 
         await transferMatches.AddRangeAsync(createdMatches, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var matchedOutgoing = pairs.Select(pair => pair.Outgoing.LegId).ToHashSet();
         var matchedIncoming = pairs.Select(pair => pair.Incoming.LegId).ToHashSet();
+        var needsReview = createdMatches.Count(match => match.Status == TransferMatchStatus.NeedsReview);
+        var highConfidence = createdMatches.Count - needsReview;
 
         return Result<ReconcileOwnTransfersResponse>.Success(
             new ReconcileOwnTransfersResponse(
                 createdMatches.Count,
+                highConfidence,
+                needsReview,
                 outgoingLegs.Count,
                 incomingLegs.Count,
                 outgoingLegs.Count - matchedOutgoing.Count,
                 incomingLegs.Count - matchedIncoming.Count));
+    }
+
+    private static HashSet<(Guid OutgoingTransactionId, Guid IncomingTransactionId)> BuildBlockedPairs(
+        IReadOnlyList<TransferMatch> existingMatches)
+    {
+        var blocked = new HashSet<(Guid, Guid)>();
+        foreach (var match in existingMatches)
+        {
+            if (match.Status is TransferMatchStatus.Rejected
+                or TransferMatchStatus.Accepted
+                or TransferMatchStatus.Suggested
+                or TransferMatchStatus.NeedsReview)
+            {
+                blocked.Add((match.OutgoingTransactionId, match.IncomingTransactionId));
+            }
+        }
+
+        return blocked;
     }
 
     private static HashSet<Guid> BuildBlockedTransactionIds(IReadOnlyList<TransferMatch> acceptedMatches)
