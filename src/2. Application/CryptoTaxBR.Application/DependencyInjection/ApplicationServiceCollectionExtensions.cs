@@ -7,6 +7,7 @@ using CryptoTaxBR.Application.Features.Networks;
 using CryptoTaxBR.Application.Features.Owners;
 using CryptoTaxBR.Application.Features.Reconciliation;
 using CryptoTaxBR.Application.Features.Reporting;
+using CryptoTaxBR.Application.Features.Transactions;
 using CryptoTaxBR.Application.Features.Wallets;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -56,6 +57,8 @@ public static class ApplicationServiceCollectionExtensions
 
         services.AddScoped<ReconcileOwnTransfersHandler>();
         services.AddScoped<ListTransactionsHandler>();
+        services.AddScoped<ListIncompleteDisposalValuationsHandler>();
+        services.AddScoped<UpdateTransactionLegValueBrlHandler>();
 
         services.AddScoped<CalculateAccountingHandler>();
         services.AddScoped<GetLatestAccountingSummaryHandler>();

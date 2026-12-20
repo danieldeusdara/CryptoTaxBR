@@ -70,4 +70,20 @@ public sealed class TransactionRepository(AppDbContext dbContext) : ITransaction
             .Where(transaction => transaction.OwnerId == ownerId && transactionIds.Contains(transaction.Id))
             .ToListAsync(cancellationToken);
     }
+
+    public Task<Transaction?> GetByIdForOwnerForUpdateAsync(
+        Guid ownerId,
+        Guid transactionId,
+        CancellationToken cancellationToken) =>
+        dbContext.Transactions
+            .Include(transaction => transaction.Legs)
+            .FirstOrDefaultAsync(
+                transaction => transaction.OwnerId == ownerId && transaction.Id == transactionId,
+                cancellationToken);
+
+    public Task UpdateAsync(Transaction transaction, CancellationToken cancellationToken)
+    {
+        dbContext.Transactions.Update(transaction);
+        return Task.CompletedTask;
+    }
 }

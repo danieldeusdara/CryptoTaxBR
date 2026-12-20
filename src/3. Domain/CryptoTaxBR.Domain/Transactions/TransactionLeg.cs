@@ -83,4 +83,15 @@ public sealed class TransactionLeg : Entity
             valuationStatus,
             Guard.Optional(notes));
     }
+
+    public void SetManualValueBrl(decimal valueBrl)
+    {
+        if (valueBrl <= 0m)
+        {
+            throw new DomainException("LegValueBrlInvalid", "Leg value in BRL must be greater than zero.");
+        }
+
+        ValueBrl = valueBrl;
+        ValuationStatus = ValuationStatus.Manual;
+    }
 }

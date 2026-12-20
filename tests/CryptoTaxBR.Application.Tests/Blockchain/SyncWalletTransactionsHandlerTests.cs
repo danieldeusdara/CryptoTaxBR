@@ -297,6 +297,12 @@ public sealed class SyncWalletTransactionsHandlerTests
 
         public Task<IReadOnlyList<Transaction>> GetByIdsAsync(Guid ownerId, IReadOnlyCollection<Guid> transactionIds, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<Transaction?> GetByIdForOwnerForUpdateAsync(Guid ownerId, Guid transactionId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task UpdateAsync(Transaction transaction, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class UnitOfWork(Store store) : IUnitOfWork

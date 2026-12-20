@@ -178,6 +178,49 @@ public sealed class WeightedAverageAccountingEngineTests
     }
 
     [Fact]
+    public void Crypto_swap_becomes_complete_after_manual_value_brl_on_out_leg()
+    {
+        var ownerId = Guid.NewGuid();
+        var brlId = Guid.NewGuid();
+        var btcId = Guid.NewGuid();
+        var ethId = Guid.NewGuid();
+        var assets = new Dictionary<Guid, Asset>
+        {
+            [brlId] = CreateFiat(brlId, "BRL"),
+            [btcId] = CreateExchange(btcId, "BTC"),
+            [ethId] = CreateExchange(ethId, "ETH"),
+        };
+
+        var buy = CreateTrade(
+            ownerId,
+            new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            spends: [(brlId, 100m, null)],
+            buys: [(btcId, 1m, null)]);
+
+        var swap = CreateTrade(
+            ownerId,
+            new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero),
+            spends: [(btcId, 1m, null)],
+            buys: [(ethId, 10m, null)]);
+
+        swap.ApplyManualLegValueBrl(swap.Legs.First(leg => leg.AssetId == btcId).Id, 150m);
+
+        var engine = new WeightedAverageAccountingEngine();
+        var result = engine.Calculate(
+            ownerId,
+            Guid.NewGuid(),
+            [buy, swap],
+            assets,
+            null,
+            null,
+            DateTimeOffset.UtcNow);
+
+        Assert.Equal(DisposalCalculationStatus.Complete, result.Disposals.Single().CalculationStatus);
+        Assert.Equal(0, result.IncompleteDisposalCount);
+        Assert.Equal(DisposalCalculationStatus.Complete, result.Run.Status);
+    }
+
+    [Fact]
     public void Fiat_crypto_trade_unchanged_after_swap_support()
     {
         Buy_and_sell_generates_realized_gain();

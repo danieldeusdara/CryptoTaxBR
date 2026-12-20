@@ -18,4 +18,11 @@ public interface ITransactionRepository
         Guid ownerId,
         IReadOnlyCollection<Guid> transactionIds,
         CancellationToken cancellationToken);
+
+    Task<Transaction?> GetByIdForOwnerForUpdateAsync(
+        Guid ownerId,
+        Guid transactionId,
+        CancellationToken cancellationToken);
+
+    Task UpdateAsync(Transaction transaction, CancellationToken cancellationToken);
 }

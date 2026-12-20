@@ -210,4 +210,16 @@ public sealed class Transaction : Entity
         TaxClassification = TransactionClassifications.OwnTransfer;
         ClassificationConfidence = confidenceScore;
     }
+
+    public void ApplyManualLegValueBrl(Guid legId, decimal valueBrl)
+    {
+        var leg = _legs.FirstOrDefault(item => item.Id == legId);
+        if (leg is null)
+        {
+            throw new DomainException("LegNotFound", "Transaction leg was not found.");
+        }
+
+        leg.SetManualValueBrl(valueBrl);
+        IsUserAdjusted = true;
+    }
 }

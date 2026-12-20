@@ -87,4 +87,30 @@ public sealed class TransactionTests
                 LegDirection.In,
                 0m));
     }
+
+    [Fact]
+    public void Transaction_can_apply_manual_leg_value_brl()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var transaction = Transaction.CreateFromImport(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            "ext",
+            TransactionType.Trade,
+            now,
+            now,
+            TransactionStatus.Normalized,
+            null);
+        var legId = Guid.NewGuid();
+        transaction.AddLeg(legId, Guid.NewGuid(), LegDirection.Out, 1m);
+
+        transaction.ApplyManualLegValueBrl(legId, 99.5m);
+
+        var leg = transaction.Legs.Single();
+        Assert.Equal(99.5m, leg.ValueBrl);
+        Assert.Equal(ValuationStatus.Manual, leg.ValuationStatus);
+        Assert.True(transaction.IsUserAdjusted);
+    }
 }

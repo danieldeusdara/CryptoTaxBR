@@ -627,6 +627,56 @@ button.ghost {
     color: var(--color-text-muted);
 }
 
+.transactions-page .row-incomplete-disposal td {
+    background: var(--color-warning-bg, #fffbeb);
+}
+
+.transactions-page .valuation-section {
+    margin-bottom: 2rem;
+}
+
+.transactions-page .valuation-section h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.125rem;
+}
+
+.transactions-page .valuation-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.1rem;
+    margin-bottom: 0.85rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.transactions-page .valuation-card header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+}
+
+.transactions-page .valuation-leg-row {
+    display: grid;
+    grid-template-columns: 1fr minmax(8rem, 10rem) auto;
+    gap: 0.65rem 0.85rem;
+    align-items: end;
+    padding: 0.65rem 0;
+    border-top: 1px solid var(--color-border);
+}
+
+.transactions-page .valuation-leg-desc strong {
+    display: block;
+    font-family: var(--font-mono);
+}
+
+@media (max-width: 720px) {
+    .transactions-page .valuation-leg-row {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* Accounting */
 .accounting-page .result-hero {
     display: flex;

@@ -1,5 +1,10 @@
 @page "/transactions"
+@using CryptoTaxBR.Application.Features.Accounting
+@using CryptoTaxBR.Application.Features.Transactions
 @inject ListTransactionsHandler ListTransactions
+@inject ListIncompleteDisposalValuationsHandler ListIncompleteValuations
+@inject UpdateTransactionLegValueBrlHandler UpdateLegValueBrl
+@inject CalculateAccountingHandler CalculateAccounting
 @inject ReconcileOwnTransfersHandler ReconcileOwnTransfers
 @inject ActiveOwnerState ActiveOwner
 
@@ -9,8 +14,8 @@
     <header class="page-header">
         <h1>Transações</h1>
         <p class="hint">
-            Reconcilie saques e depósitos entre contas próprias (OwnTransfer). Matches usam mesmo ativo,
-            tolerância de quantidade e janela de tempo configuráveis.
+            Reconcilie transferências próprias ou informe valores em reais em swaps/alienações incompletas
+            (sem cotação automática). Após salvar, recalcule a contabilidade.
         </p>
     </header>
 
@@ -28,6 +33,10 @@
             Janela de tempo (horas)
             <input @bind="timeWindowHoursText" inputmode="numeric" />
         </label>
+        <label class="field-inline">
+            <input type="checkbox" @bind="showIncompleteOnly" disabled="@busy" />
+            Mostrar só alienações incompletas na lista
+        </label>
         @if (ActiveOwner.OwnerId is null)
         {
             <p class="alert alert-error">Selecione um titular ativo na barra superior.</p>
@@ -38,13 +47,85 @@
         <button type="button" class="ghost" @onclick="RefreshAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Atualizar lista
         </button>
+        <button type="button" class="primary" @onclick="RecalculateAccountingAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Recalcular contabilidade
+        </button>
     </section>
 
-    @if (items.Count == 0)
+    <section class="valuation-section">
+        <h2>Valorar alienações incompletas</h2>
+        <p class="hint">
+            Transações com disposal incompleto na contabilidade. Informe o valor em reais da perna
+            (ex.: valor do swap na saída ou na entrada do criptoativo).
+        </p>
+        @if (incompleteValuations.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Nenhuma pendência de valor em R$</strong>
+                Não há alienações incompletas com pernas sem <code>ValueBrl</code>, ou recalcule após importar dados.
+            </div>
+        }
+        else
+        {
+            @foreach (var row in incompleteValuations)
+            {
+                <article class="valuation-card">
+                    <header>
+                        <strong>@row.OccurredAt.ToLocalTime().ToString("g")</strong>
+                        <span class="badge badge-warning">Incompleta</span>
+                        <span class="badge badge-neutral">@row.TransactionType</span>
+                    </header>
+                    @if (!string.IsNullOrEmpty(row.Description))
+                    {
+                        <p class="hint">@row.Description</p>
+                    }
+                    @foreach (var leg in row.LegsNeedingValue)
+                    {
+                        <div class="valuation-leg-row">
+                            <div class="valuation-leg-desc">
+                                <strong>@FormatLegLabel(leg)</strong>
+                                <span class="hint">Perna @leg.Direction — informe o valor total desta perna em reais.</span>
+                            </div>
+                            <label>
+                                Valor em R$
+                                <input type="text"
+                                       inputmode="decimal"
+                                       placeholder="0,00"
+                                       disabled="@busy"
+                                       value="@GetDraftValue(leg.LegId, leg.ValueBrl)"
+                                       @onchange="e => SetDraftValue(leg.LegId, e.Value?.ToString())" />
+                            </label>
+                            <button type="button"
+                                    class="primary"
+                                    disabled="@busy"
+                                    @onclick="() => SaveLegValueAsync(row.TransactionId, leg.LegId)">
+                                Salvar valor
+                            </button>
+                        </div>
+                    }
+                </article>
+            }
+        }
+    </section>
+
+    @{
+        var visibleItems = showIncompleteOnly
+            ? items.Where(item => incompleteTransactionIds.Contains(item.Id)).ToList()
+            : items;
+    }
+
+    @if (visibleItems.Count == 0)
     {
         <div class="empty-state">
             <strong>Nenhuma transação</strong>
-            Importe dados ou selecione um titular com histórico para listar transações aqui.
+            @if (showIncompleteOnly)
+            {
+                <span>Não há transações com alienação incompleta na lista atual.</span>
+            }
+            else
+            {
+                <span>Importe dados ou selecione um titular com histórico para listar transações aqui.</span>
+            }
         </div>
     }
     else
@@ -64,9 +145,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in items)
+                    @foreach (var item in visibleItems)
                     {
-                        <tr class="@GetRowClass(item)">
+                        <tr class="@GetRowClass(item, incompleteTransactionIds)">
                             <td>@item.OccurredAt.ToLocalTime().ToString("g")</td>
                             <td><span class="badge badge-neutral">@item.TransactionType</span></td>
                             <td><span class="badge badge-neutral">@item.Status</span></td>
@@ -113,14 +194,19 @@
 
 @code {
     private readonly List<TransactionSummaryResponse> items = [];
+    private readonly List<IncompleteDisposalValuationResponse> incompleteValuations = [];
+    private readonly HashSet<Guid> incompleteTransactionIds = [];
+    private readonly Dictionary<Guid, string> valueDrafts = [];
     private bool busy;
     private string? statusMessage;
     private bool statusOk = true;
+    private bool showIncompleteOnly;
     private string tolerancePercentText = "0.5";
     private string timeWindowHoursText = "48";
 
     protected override async Task OnInitializedAsync()
     {
+        await ActiveOwner.EnsureInitializedAsync();
         await RefreshAsync();
     }
 
@@ -129,26 +215,114 @@
         if (ActiveOwner.OwnerId is null)
         {
             items.Clear();
+            incompleteValuations.Clear();
+            incompleteTransactionIds.Clear();
             return;
         }
 
         busy = true;
         try
         {
-            var result = await ListTransactions.HandleAsync(
-                new ListTransactionsQuery(ActiveOwner.OwnerId.Value),
+            var ownerId = ActiveOwner.OwnerId.Value;
+            var listResult = await ListTransactions.HandleAsync(
+                new ListTransactionsQuery(ownerId),
                 CancellationToken.None);
 
             items.Clear();
-            if (result.IsSuccess && result.Value is not null)
+            if (listResult.IsSuccess && listResult.Value is not null)
             {
-                items.AddRange(result.Value);
-                statusMessage = null;
+                items.AddRange(listResult.Value);
             }
             else
             {
                 statusOk = false;
-                statusMessage = result.Error?.Message ?? "Não foi possível carregar as transações.";
+                statusMessage = listResult.Error?.Message ?? "Não foi possível carregar as transações.";
+                return;
+            }
+
+            var incompleteResult = await ListIncompleteValuations.HandleAsync(
+                new ListIncompleteDisposalValuationsQuery(ownerId),
+                CancellationToken.None);
+
+            incompleteValuations.Clear();
+            incompleteTransactionIds.Clear();
+            if (incompleteResult.IsSuccess && incompleteResult.Value is not null)
+            {
+                incompleteValuations.AddRange(incompleteResult.Value);
+                foreach (var row in incompleteResult.Value)
+                {
+                    incompleteTransactionIds.Add(row.TransactionId);
+                }
+            }
+
+            statusMessage = null;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SaveLegValueAsync(Guid transactionId, Guid legId)
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        if (!TryParseBrl(GetDraftValue(legId, null), out var valueBrl))
+        {
+            statusOk = false;
+            statusMessage = "Informe um valor em reais válido (ex.: 1500,50).";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await UpdateLegValueBrl.HandleAsync(
+                new UpdateTransactionLegValueBrlCommand(ownerId, transactionId, legId, valueBrl),
+                CancellationToken.None);
+
+            if (result.IsSuccess)
+            {
+                statusOk = true;
+                statusMessage = $"Valor R$ {valueBrl:N2} salvo. Recalcule a contabilidade para atualizar os disposals.";
+                await RefreshAsync();
+            }
+            else
+            {
+                statusOk = false;
+                statusMessage = result.Error?.Message ?? "Não foi possível salvar o valor.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RecalculateAccountingAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await CalculateAccounting.HandleAsync(
+                new CalculateAccountingCommand(ownerId),
+                CancellationToken.None);
+
+            statusOk = result.IsSuccess;
+            statusMessage = result.IsSuccess
+                ? "Contabilidade recalculada. Revise alienações incompletas restantes, se houver."
+                : result.Error?.Message ?? "Falha ao recalcular contabilidade.";
+            if (result.IsSuccess)
+            {
+                await RefreshAsync();
             }
         }
         finally
@@ -208,8 +382,44 @@
         }
     }
 
-    private static string? GetRowClass(TransactionSummaryResponse item) =>
-        item.IsOwnTransfer ? "row-own-transfer" : null;
+    private string GetDraftValue(Guid legId, decimal? persisted) =>
+        valueDrafts.TryGetValue(legId, out var draft)
+            ? draft
+            : persisted is > 0m
+                ? persisted.Value.ToString("N2", PtBr)
+                : string.Empty;
+
+    private void SetDraftValue(Guid legId, string? value)
+    {
+        valueDrafts[legId] = value ?? string.Empty;
+    }
+
+    private static bool TryParseBrl(string? text, out decimal value)
+    {
+        value = 0m;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        var normalized = text.Trim().Replace(".", string.Empty).Replace(',', '.');
+        return decimal.TryParse(
+            normalized,
+            System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out value)
+            && value > 0m;
+    }
+
+    private static string? GetRowClass(TransactionSummaryResponse item, HashSet<Guid> incompleteIds)
+    {
+        if (item.IsOwnTransfer)
+        {
+            return "row-own-transfer";
+        }
+
+        return incompleteIds.Contains(item.Id) ? "row-incomplete-disposal" : null;
+    }
 
     private static string GetCustodyBadgeClass(string label) => label switch
     {
@@ -219,6 +429,12 @@
     };
 
     private static string FormatLeg(TransactionLegResponse leg)
+    {
+        var quantity = leg.Quantity.ToString("0.##################", PtBr);
+        return $"{leg.Direction} {quantity} {leg.AssetSymbol}";
+    }
+
+    private static string FormatLegLabel(IncompleteDisposalValuationLegResponse leg)
     {
         var quantity = leg.Quantity.ToString("0.##################", PtBr);
         return $"{leg.Direction} {quantity} {leg.AssetSymbol}";
