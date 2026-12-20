@@ -24,4 +24,5 @@ public sealed record GenerateIrpfAssetPositionsResponse(
     decimal TotalAcquisitionValueBrl,
     IReadOnlyList<IrpfAssetPositionLineResponse> Positions,
     IReadOnlyList<FiscalDocumentPreviewLine> Preview,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    FiscalDocumentFileExport JsonFile);

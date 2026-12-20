@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using CryptoTaxBR.Domain.Reporting.FiscalDocuments;
 
 namespace CryptoTaxBR.Application.Features.Reporting;
@@ -11,17 +9,9 @@ public sealed record FiscalDocumentFileExport(
 
 public static class FiscalDocumentExport
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-    };
-
     public static FiscalDocumentFileExport ToJsonFile(GcapDocument document) =>
         new(
-            BuildFileName("GCAP", document.Year, document.Month),
+            BuildFileName("gcap", document.Year, document.Month),
             "application/json",
             Serialize(new GcapDocumentJsonExport(
                 DocumentKind: "GCAP",
@@ -42,7 +32,7 @@ public static class FiscalDocumentExport
 
     public static FiscalDocumentFileExport ToJsonFile(DarfDocument document) =>
         new(
-            BuildFileName("DARF", document.CompetenceYear, document.CompetenceMonth),
+            BuildFileName("darf", document.CompetenceYear, document.CompetenceMonth),
             "application/json",
             Serialize(new DarfDocumentJsonExport(
                 DocumentKind: "DARF",
@@ -60,7 +50,7 @@ public static class FiscalDocumentExport
 
     public static FiscalDocumentFileExport ToJsonFile(DeCriptoReport document) =>
         new(
-            BuildFileName("DeCripto", document.Year, document.Month),
+            BuildFileName("decripto", document.Year, document.Month),
             "application/json",
             Serialize(new DeCriptoReportJsonExport(
                 DocumentKind: "DeCripto",
@@ -84,7 +74,7 @@ public static class FiscalDocumentExport
         "Conteúdo estruturado para apoio à preparação fiscal. Não é layout oficial da Receita Federal.";
 
     private static string Serialize<T>(T payload) =>
-        JsonSerializer.Serialize(payload, JsonOptions);
+        ReportingJsonSerialization.Serialize(payload);
 }
 
 internal sealed record GcapDocumentJsonExport(

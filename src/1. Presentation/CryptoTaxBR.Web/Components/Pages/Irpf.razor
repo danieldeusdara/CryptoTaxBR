@@ -1,6 +1,7 @@
 @page "/irpf"
 @inject GenerateIrpfAssetPositionsHandler GenerateIrpfPositions
 @inject ActiveOwnerState ActiveOwner
+@inject IJSRuntime Js
 
 <PageTitle>IRPF — Bens e direitos</PageTitle>
 
@@ -46,9 +47,14 @@
                 <div class="hero-label">Valor total de aquisição</div>
                 <div class="hero-value">@FormatBrl(response.TotalAcquisitionValueBrl)</div>
             </div>
-            <div class="hint" style="margin:0;text-align:right;">
-                Posição em @response.ReferenceDate.ToString("dd/MM/yyyy")<br />
-                Gerado em @response.GeneratedAt.ToLocalTime().ToString("g")
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.5rem;">
+                <div class="hint" style="margin:0;text-align:right;">
+                    Posição em @response.ReferenceDate.ToString("dd/MM/yyyy")<br />
+                    Gerado em @response.GeneratedAt.ToLocalTime().ToString("g")
+                </div>
+                <button type="button" class="primary" disabled="@busy" @onclick="ExportJsonAsync">
+                    Exportar JSON
+                </button>
             </div>
         </section>
 
@@ -133,6 +139,32 @@
     protected override async Task OnInitializedAsync()
     {
         await ActiveOwner.EnsureInitializedAsync();
+    }
+
+    private async Task ExportJsonAsync()
+    {
+        if (response?.JsonFile is not { } jsonFile)
+        {
+            statusOk = false;
+            statusMessage = "Gere a posição antes de exportar o JSON.";
+            return;
+        }
+
+        try
+        {
+            await Js.InvokeVoidAsync(
+                "cryptotaxDownloadTextFile",
+                jsonFile.FileName,
+                jsonFile.ContentType,
+                jsonFile.Content);
+            statusOk = true;
+            statusMessage = $"Arquivo {jsonFile.FileName} exportado com sucesso.";
+        }
+        catch (Exception exception)
+        {
+            statusOk = false;
+            statusMessage = $"Falha ao exportar JSON: {exception.Message}";
+        }
     }
 
     private async Task GenerateAsync()

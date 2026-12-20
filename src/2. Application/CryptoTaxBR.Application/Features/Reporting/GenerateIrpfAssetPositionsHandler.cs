@@ -157,6 +157,15 @@ public sealed class GenerateIrpfAssetPositionsHandler(
         var totalAcquisition = lineResponses.Sum(line => line.TotalAcquisitionValueBrl);
         var preview = BuildPreview(command.Year, referenceDate, lineResponses, totalAcquisition);
 
+        var warnings = engineResult.Warnings.Take(30).ToList();
+        var jsonFile = IrpfAssetPositionExport.ToJsonFile(
+            command.Year,
+            referenceDate,
+            generatedAt,
+            totalAcquisition,
+            lineResponses,
+            warnings);
+
         return Result<GenerateIrpfAssetPositionsResponse>.Success(
             new GenerateIrpfAssetPositionsResponse(
                 command.Year,
@@ -165,7 +174,8 @@ public sealed class GenerateIrpfAssetPositionsHandler(
                 totalAcquisition,
                 lineResponses,
                 preview,
-                engineResult.Warnings.Take(30).ToList()));
+                warnings,
+                jsonFile));
     }
 
     private static IrpfAssetPositionLineResponse ToLineResponse(IrpfAssetPosition position, string assetSymbol)

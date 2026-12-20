@@ -15,7 +15,7 @@ public sealed class FiscalDocumentExportTests
 
         var export = FiscalDocumentExport.ToJsonFile(document);
 
-        Assert.Equal("GCAP-2026-10.json", export.FileName);
+        Assert.Equal("gcap-2026-10.json", export.FileName);
         Assert.Equal("application/json", export.ContentType);
         Assert.Contains("\"documentKind\": \"GCAP\"", export.Content, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"taxDueBrl\": 750", export.Content);
@@ -29,7 +29,7 @@ public sealed class FiscalDocumentExportTests
 
         var export = FiscalDocumentExport.ToJsonFile(document);
 
-        Assert.Equal("DARF-2026-06.json", export.FileName);
+        Assert.Equal("darf-2026-06.json", export.FileName);
         Assert.Contains(BrazilianFiscalRevenueCodes.GainOnCapitalCryptoNational, export.Content);
         Assert.Contains("\"dueDate\": \"2026-07-31\"", export.Content);
     }
@@ -44,7 +44,7 @@ public sealed class FiscalDocumentExportTests
 
         var export = FiscalDocumentExport.ToJsonFile(report);
 
-        Assert.Equal("DeCripto-2026-07.json", export.FileName);
+        Assert.Equal("decripto-2026-07.json", export.FileName);
         Assert.Contains("\"baseExchangeBrl\": 3000", export.Content);
     }
 

@@ -222,7 +222,7 @@
                         class="primary"
                         disabled="@(previewExport is null)"
                         @onclick="DownloadPreviewAsync">
-                    Baixar
+                    Exportar JSON
                 </button>
                 <button type="button" @onclick="ClosePreview">Fechar</button>
             </footer>
@@ -448,10 +448,11 @@
                 previewExport.FileName,
                 previewExport.ContentType,
                 previewExport.Content);
+            SetStatus($"Arquivo {previewExport.FileName} exportado com sucesso.", true);
         }
         catch (Exception exception)
         {
-            SetStatus($"Falha ao baixar arquivo: {exception.Message}", false);
+            SetStatus($"Falha ao exportar JSON: {exception.Message}", false);
         }
     }
 
