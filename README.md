@@ -2,7 +2,42 @@
 
 Aplicação para controle de transações de criptoativos e apoio à apuração fiscal brasileira. Uso pessoal inicialmente, com evolução planejada para SaaS.
 
-**Status:** Sprint 1 — fundação técnica implementada (sem funcionalidades de negócio).
+**Status:** em uso ativo — catálogo, importação, sincronização on-chain, reconciliação, contabilidade (custo médio ponderado), resumo fiscal mensal, documentos GCAP/DARF/DeCripto (JSON estruturado) e posição de bens IRPF implementados. Consulte [PRD](docs/PRD.md) e [Arquitetura](docs/ARCHITECTURE.md) para escopo detalhado e itens ainda planejados.
+
+> **Aviso:** ferramenta de **apoio** à organização e à apuração. Não substitui contador ou advogado tributarista, nem a entrega oficial na Receita Federal (GCAP, DARF, DeCripto, IRPF). Valide resultados com profissional habilitado.
+
+## Principais funcionalidades
+
+- **Catálogo:** ativos, redes, carteiras (com escopo de custódia fiscal `TaxCustodyScope`) e titulares (`OwnerProfile`).
+- **Importação CSV Binance** (Transaction History) → transações canônicas com pernas (`Transaction` + `TransactionLeg`), com evidência bruta e idempotência.
+- **Sync blockchain** (somente leitura, endereços públicos): Ethereum, Polygon, Arbitrum e Avalanche (API compatível com Etherscan v2), Solana (Helius), Bitcoin (Blockstream/Esplora), NEAR (NearBlocks).
+- **Reconciliação OwnTransfer:** sugestões com evidências e pontuação de confiança; revisão em `/reconciliacao` (limiar de revisão configurável no código).
+- **Motor contábil:** custo médio ponderado (`WeightedAverageV1`), alienações (`Disposal`), lotes (`AcquisitionLot`) e trocas crypto-to-crypto com `ValueBrl` nas pernas.
+- **Valuation manual** de alienações incompletas (sem assumir zero automaticamente).
+- **Resumo mensal fiscal:** nacional vs exterior, isenção mensal de alienações nacionais (R$ 35 mil), bases IN 2291 para DeCripto quando aplicável.
+- **Documentos fiscais:** geração estruturada de GCAP, DARF e DeCripto + exportação JSON (não é layout oficial da Receita).
+- **IRPF:** posição de bens em 31/12 + exportação JSON.
+- **Dashboard** consolidado do titular ativo (`/`).
+- **Manual / Ajuda** (`/manual` ou `/ajuda`).
+
+Código e nomes de domínio em **inglês**; interface em **português**. Valores e quantidades financeiras em **`decimal`** (PostgreSQL `numeric`).
+
+## Páginas principais (após `dotnet run`)
+
+| Rota | Descrição |
+|------|-----------|
+| `/` | Dashboard |
+| `/networks` | Redes |
+| `/assets` | Ativos |
+| `/wallets` | Carteiras e titulares |
+| `/imports` | Importações (CSV e sync) |
+| `/transactions` | Transações e valuation |
+| `/reconciliacao` | Reconciliação OwnTransfer |
+| `/accounting` | Contabilidade |
+| `/resumo` | Resumo mensal e GCAP/DARF/DeCripto |
+| `/irpf` | Posição de bens IRPF |
+| `/manual`, `/ajuda` | Manual do usuário |
+| `/health` | Health check (PostgreSQL) |
 
 ## Documentação
 
@@ -35,8 +70,8 @@ Infrastructure ──► Application ──► Domain
 
 - **Domain:** entidades, value objects e regras de negócio (sem frameworks).
 - **Application:** casos de uso e interfaces (`Features/` preparado para vertical slices).
-- **Infrastructure:** EF Core, `AppDbContext`, persistência e migrations.
-- **Web:** Blazor, DI, health check (`/health`).
+- **Infrastructure:** EF Core, importadores (Binance CSV), adaptadores blockchain, persistência e migrations.
+- **Web:** Blazor Interactive Server, composição (DI), UI fina sobre handlers da Application.
 
 ## Pré-requisitos
 

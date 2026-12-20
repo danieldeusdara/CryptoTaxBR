@@ -1,7 +1,25 @@
 # CryptoTax BR — Domain Model and Data Design
 
-**Version:** 0.1  
-**Purpose:** Domain glossary, entities, relationships, invariants and initial persistence design.
+**Version:** 0.2  
+**Purpose:** Domain glossary, entities, relationships, invariants and persistence design — including a snapshot of entities materialized in code today.
+
+## 0. Implemented domain modules (snapshot)
+
+The model below in §4 remains the target design. The following types are persisted and exercised by application flows:
+
+| Area | Types | Notes |
+|------|--------|--------|
+| Catalog | `Asset`, `Network`, `Wallet`, `WalletAddress` | Wallet carries `TaxCustodyScope` for fiscal custody (national/exchange/blockchain/etc.). |
+| Scope | `OwnerProfile` | All owner-scoped aggregates use `OwnerId`. |
+| Ingestion | `ImportBatch`, `RawSourceRecord` | Raw payloads retained; idempotency on source keys. |
+| Ledger | `Transaction`, `TransactionLeg` | Multi-leg swaps; `ValueBrl` and valuation status on legs. |
+| Reconciliation | `TransferMatch` | `Suggested` → `Accepted` / `Rejected`; links outgoing/incoming transactions for own transfers. |
+| Accounting | `AcquisitionLot`, `Disposal`, `LotAllocation`, `AccountingCalculationRun`, `RealizedGainLoss` | Produced by weighted-average replay (`AccountingPolicyVersions.WeightedAverageV1`). |
+| Reporting | `MonthlyTaxSummary` | Per owner/year/month; national vs exterior totals, tax due fields, IN 2291 bases, document IDs for last GCAP/DARF generation. |
+| Tax rules | `BrazilianIndividualCryptoTaxRules` (constants/helpers) | Includes national monthly disposal exemption (R$ 35,000). |
+| IRPF | Position lines via application reporting (export JSON) | Built from ledger/custody metadata at year-end snapshot date — not a separate long-lived aggregate in all deployments. |
+
+Entities described later but **not** fully modeled as first-class persisted rule engines yet include `TaxRuleSet` / `TaxRule` / `TaxCalculation` as rich versioned stores — Brazilian reporting logic is partially encoded in domain reporting/tax helpers and monthly summary calculation instead.
 
 ## 1. Domain principles
 
@@ -101,6 +119,7 @@ Do not build SaaS tenant administration yet.
 - Name
 - WalletType (Hardware, Software, Custodial, SmartContract, Unknown)
 - ProviderLabel (optional)
+- **TaxCustodyScope** (national vs foreign/exchange/blockchain classification for tax reporting — user-editable on `/wallets`)
 - IsOwnedByUser
 - IsActive
 - CreatedAt
@@ -531,18 +550,21 @@ public sealed record AccountingResultDto(
     IReadOnlyList<AccountingWarningDto> Warnings);
 ```
 
-## 12. First domain implementation order
+## 12. Domain implementation order and status
 
-1. `Asset` and `Network`.
-2. `Account`/`Exchange`/`Wallet` and `WalletAddress`.
-3. `ImportBatch` and `RawSourceRecord`.
-4. `Transaction` and `TransactionLeg`.
-5. Classification enums and review status.
-6. Transfer reconciliation model.
-7. Acquisition lot and disposal/allocation.
-8. Accounting policy and calculation generation.
-9. Asset prices and valuation evidence.
-10. Tax policy and calculation snapshot.
-11. Reports and audit log.
+| Order | Item | Status |
+|-------|------|--------|
+| 1 | `Asset`, `Network` | Done |
+| 2 | `Wallet`, `WalletAddress`, `OwnerProfile` | Done (exchange as import source metadata; no separate `Exchange` aggregate required for current flows) |
+| 3 | `ImportBatch`, `RawSourceRecord` | Done |
+| 4 | `Transaction`, `TransactionLeg` | Done |
+| 5 | Classification enums, review flags, `ValueBrl` / valuation status | Done |
+| 6 | `TransferMatch` / own-transfer reconciliation | Done |
+| 7 | `AcquisitionLot`, `Disposal`, `LotAllocation` | Done |
+| 8 | `AccountingCalculationRun`, weighted-average policy | Done |
+| 9 | `AssetPrice` store and automated historical pricing | Partial — manual leg valuation supported |
+| 10 | Versioned `TaxRuleSet` / `TaxCalculation` entities | Partial — monthly summary + domain tax helpers instead of full rule store |
+| 11 | `MonthlyTaxSummary`, fiscal document payloads, IRPF export | Done (JSON structured exports) |
+| 12 | `AuditLog` | Not a primary user-facing flow yet |
 
-The first release should avoid modeling every possible DeFi position. Add protocol-specific models only when a concrete fixture and use case require them.
+The product still avoids modeling every DeFi position. Add protocol-specific models only when a concrete fixture and use case require them.

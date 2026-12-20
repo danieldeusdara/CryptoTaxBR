@@ -1,11 +1,61 @@
 # CryptoTax BR — Technical Architecture
 
-**Version:** 0.1  
-**Status:** Baseline for MVP  
+**Version:** 0.2  
+**Status:** Active development — core ingestion, reconciliation, accounting and Brazilian reporting flows implemented  
 **Runtime:** .NET 10 LTS  
 **UI:** Blazor Web App (Interactive Server initially)  
 **Database:** PostgreSQL  
 **Deployment:** Single-user/local or private cloud initially
+
+## 0. Current implementation snapshot
+
+This section reflects what is in the repository today (not a roadmap). Domain and Application rules stay framework-free; Web invokes vertical-slice handlers under `CryptoTaxBR.Application/Features/`.
+
+### Catalog and scope
+
+- **Assets**, **Networks**, **Wallets** (with per-wallet `TaxCustodyScope` for national vs foreign custody classification in tax reporting).
+- **OwnerProfile** — single-user MVP with an active owner selector in the UI; data is scoped by `OwnerId`.
+
+### Ingestion
+
+- **Binance Transaction History CSV** — preview/commit, raw record retention, normalization to `Transaction` / `TransactionLeg`, idempotent keys.
+- **Blockchain sync** (read-only public addresses): Ethereum, Polygon, Arbitrum, Avalanche (Etherscan-compatible v2 API), Solana (Helius), Bitcoin (Blockstream Esplora), NEAR (NearBlocks). Provider configuration lives in application settings (never committed secrets).
+
+### Normalize → reconcile → account → report
+
+```text
+Import CSV / Sync wallet
+  → Raw evidence + canonical Transaction + Legs
+  → OwnTransfer candidate matching (confidence + evidence)
+  → User review (/reconciliacao) — accept/reject TransferMatch
+  → WeightedAverageAccountingEngine (policy WeightedAverageV1)
+  → MonthlyTaxSummary (national / exterior, R$ 35k national exemption, IN 2291 bases)
+  → Structured GCAP / DARF / DeCripto JSON + IRPF asset position JSON (31/12)
+```
+
+### Application feature slices (representative)
+
+`Assets`, `Networks`, `Wallets`, `Owners`, `Imports`, `Blockchain`, `Transactions` (leg `ValueBrl`, incomplete disposal valuation), `Reconciliation` (`OwnTransferMatcher`, `TransferMatch` persistence), `Accounting`, `Reporting` / `Tax` (monthly summaries, fiscal document mappers), `Dashboard`.
+
+### UI language and routes
+
+Product UI is **pt-BR**. Primary Blazor routes:
+
+| Route | Purpose |
+|-------|---------|
+| `/`, `/dashboard` | Consolidated dashboard |
+| `/networks`, `/assets`, `/wallets` | Catalog |
+| `/imports` | CSV and wallet sync |
+| `/transactions` | Ledger, custody labels, manual BRL on legs |
+| `/reconciliacao` | OwnTransfer review |
+| `/accounting` | Recalculate weighted-average ledger |
+| `/resumo` | Monthly tax summary and GCAP/DARF/DeCripto |
+| `/irpf` | Year-end asset positions |
+| `/manual`, `/ajuda` | User manual |
+
+### Out of scope for this snapshot
+
+Automatic filing to Receita Federal, multi-tenant SaaS, exhaustive DeFi protocol adapters, and production-validated tax legal opinions remain future or review-gated work (see PRD).
 
 ## 1. Architectural decisions
 
@@ -300,6 +350,8 @@ Importer responsibilities:
 
 ## 9. Reconciliation
 
+**Implemented:** `OwnTransferMatcher` scores candidate outgoing/incoming legs; matches persist as `TransferMatch` with `EvidenceJson` and `ConfidenceScore`. UI review at `/reconciliacao`; accepting a match marks both transactions as own-transfer without creating a disposal. `OwnTransferMatchingSettings.ReviewThreshold` (default `0.75`) separates high-confidence suggestions from those that need explicit review.
+
 Matching candidates can use:
 - Same asset identity.
 - Amount adjusted for network/exchange fees.
@@ -334,7 +386,7 @@ It produces:
 
 Calculation version and policy must be stored.
 
-Do not implement a tax-specific FIFO/average-cost assumption until legal/accounting requirements are confirmed. Keep calculation policy pluggable and document the method.
+**Implemented policy:** `WeightedAverageV1` in `WeightedAverageAccountingEngine` — replay of canonical transactions in deterministic order, with explicit skipping of accepted `OwnTransfer` pairs, swap handling via multi-leg events and `ValueBrl` on legs, and incomplete disposals surfaced for manual valuation (unknown cost is never silently zero). Additional policies remain pluggable via `AccountingPolicyVersions` if requirements change after professional review.
 
 ## 11. Tax engine
 
@@ -378,18 +430,9 @@ Requirements:
 
 ## 13. UI structure (Blazor)
 
-Pages:
-- `/dashboard`
-- `/assets`
-- `/accounts`
-- `/wallets`
-- `/imports`
-- `/transactions`
-- `/reconciliation`
-- `/accounting`
-- `/tax`
-- `/reports`
-- `/settings`
+Implemented pages (see §0 for the full route table). Tax preparation is centered on `/resumo` (monthly summaries and GCAP/DARF/DeCripto) and `/irpf` (year-end positions), not separate `/tax` or `/reports` routes.
+
+Planned or partial UI concepts from early design (`/accounts`, `/settings`, standalone `/reports`) may still appear in future slices.
 
 Components:
 - Import wizard.
@@ -473,22 +516,22 @@ Initial private deployment:
 - HTTPS.
 - Application secrets in managed secret store.
 
-## 18. Implementation sequence
+## 18. Implementation sequence and status
 
-1. Create repository and solution.
-2. Build Domain and test project.
-3. Define Asset, Account, Transaction, TransactionLeg.
-4. Configure persistence and migrations.
-5. Build import batch/raw-data flow.
-6. Implement CSV preview/commit.
-7. Implement transaction review.
-8. Implement reconciliation.
-9. Build accounting replay engine.
-10. Add price-provider abstraction and manual valuation.
-11. Build reports.
-12. Add wallet provider adapters.
-13. Add tax policy and validated rules.
-14. Harden security and deployment.
+| Step | Topic | Status |
+|------|--------|--------|
+| 1–4 | Solution, Domain, persistence, migrations | Done |
+| 5–6 | Import batch, Binance CSV preview/commit | Done |
+| 7 | Transaction list, leg `ValueBrl`, incomplete disposal valuation | Done |
+| 8 | OwnTransfer reconciliation (`TransferMatch`, `/reconciliacao`) | Done |
+| 9 | Weighted-average accounting engine | Done |
+| 10 | Manual BRL valuation on legs; automated price feeds remain partial | Partial |
+| 11 | Monthly tax summary, GCAP/DARF/DeCripto JSON, IRPF positions | Done |
+| 12 | Blockchain wallet sync (EVM, Solana, Bitcoin, NEAR) | Done (configured providers) |
+| 13 | Brazilian individual rules in domain (exemption, custody split, IN 2291 bases) | Implemented; professional validation still required before treating outputs as authoritative |
+| 14 | Security hardening, multi-user SaaS, background worker scale-out | Ongoing / future |
+
+Remaining work should follow the same vertical-slice pattern under `Features/` without leaking rules into Blazor components.
 
 ## 19. Definition of done
 

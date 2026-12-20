@@ -1,7 +1,7 @@
 # CryptoTax BR — Product Requirements Document (PRD)
 
-**Version:** 0.1 (project baseline)  
-**Status:** Ready for implementation planning  
+**Version:** 0.2  
+**Status:** In active use — MVP ingestion, reconciliation, accounting and Brazilian preparation exports delivered; tax/legal validation and broader coverage remain ongoing  
 **Product type:** Personal crypto accounting/tax preparation tool, SaaS-ready architecture  
 **Initial operator:** Single user  
 **Primary locale:** pt-BR  
@@ -96,41 +96,50 @@ The product is an accounting and tax-preparation aid. It must not silently inven
 - Unresolved exceptions report.
 - CSV/Excel export initially; PDF may follow.
 
-## 5. MVP scope
+## 5. MVP scope and delivery status
+
+Legend: **Done** = shipped in app; **Partial** = started or manual path only; **Planned** = not yet delivered.
 
 ### P0 — Required for first usable version
-- Local/single-user application setup.
-- Asset, exchange, wallet and address catalog.
-- CSV import framework and at least one concrete importer (generic CSV plus Binance export format selected after sample files are inspected).
-- Import preview and validation.
-- Raw-data retention.
-- Normalized transaction model with transaction legs.
-- Idempotency / duplicate detection.
-- Manual transaction entry and correction.
-- Transaction classification and review queue.
-- Internal transfer reconciliation.
-- Acquisition lots and accounting ledger.
-- Cost basis and realized gains/losses calculator under an explicit, configurable policy.
-- Historical prices/BRL valuation provider abstraction; manual price override and source record.
-- Reports: holdings, ledger, realized result, unresolved items.
-- Automated tests for accounting invariants and example scenarios.
+| Requirement | Status |
+|-------------|--------|
+| Local/single-user application setup | **Done** |
+| Asset, wallet, address catalog (+ networks, owners) | **Done** |
+| CSV import framework + Binance Transaction History | **Done** |
+| Import preview, validation, raw-data retention | **Done** |
+| Normalized `Transaction` / `TransactionLeg` model | **Done** |
+| Idempotency / duplicate detection | **Done** |
+| Transaction review (list, custody labels, leg `ValueBrl`) | **Done** |
+| Manual correction / valuation (incomplete disposals) | **Done** |
+| Internal transfer (OwnTransfer) reconciliation | **Done** |
+| Acquisition lots, disposals, weighted-average accounting | **Done** |
+| Manual BRL valuation on legs | **Done** |
+| Reports: dashboard, ledger, accounting, monthly summary, exceptions surfaced in UI | **Done** |
+| Automated tests for accounting, reconciliation, reporting | **Done** (suite growing) |
 
-### P1 — Near-term
-- EVM wallet importer (Ethereum and Arbitrum).
-- Solana wallet importer.
-- Import checkpoints and incremental sync.
-- Fee handling in fee asset.
-- Exchange CSV formats beyond initial source.
-- Annual report and tax-rule configuration.
-- Exportable spreadsheet reports.
-- Background import processing.
+### P1 — Near-term (originally post-MVP)
+| Requirement | Status |
+|-------------|--------|
+| EVM wallet sync (Ethereum, Polygon, Arbitrum, Avalanche) | **Done** |
+| Solana (Helius), Bitcoin (Blockstream), NEAR (NearBlocks) | **Done** |
+| Import checkpoints / incremental sync | **Partial** (provider cursors where supported) |
+| Fee handling in fee asset | **Partial** (normalized per transaction model) |
+| Exchange CSV beyond Binance | **Planned** |
+| Annual IRPF asset position + JSON export | **Done** |
+| Monthly GCAP / DARF / DeCripto structured JSON | **Done** (not official Receita layouts) |
+| IN 2291 DeCripto bases in monthly summary | **Done** (from configured effective period) |
+| National R$ 35k monthly disposal exemption | **Done** (domain rules) |
+| Exportable spreadsheet reports | **Planned** |
+| Background import processing | **Partial** (in-process sync; no separate worker deployable) |
 
 ### P2 — Later
-- DeFi protocol adapters (Aave first, if user data supports it).
-- More chains and exchange APIs.
-- DeCripto data/report assistance after specification validation.
-- Multi-user SaaS, tenant isolation, billing, shared accountant access.
-- PDF report, notifications, scheduled sync.
+| Requirement | Status |
+|-------------|--------|
+| DeFi protocol adapters | **Planned** |
+| More chains and exchange APIs | **Planned** |
+| Multi-user SaaS, billing, accountant portal | **Planned** |
+| PDF reports, notifications, scheduled sync | **Planned** |
+| Automatic filing to Receita Federal | **Out of scope** |
 
 ## 6. Supported event taxonomy (initial)
 
@@ -248,14 +257,18 @@ Do not assume a classification is legally correct merely because the transaction
 
 ## 11. MVP success criteria
 
-- User can import a representative exchange CSV.
-- User can add a public wallet address and import supported activity.
-- A set of transactions across sources can be reconciled.
-- Cost basis is calculated with documented policy.
-- Realized gains/losses are traceable to source records.
-- Missing data is surfaced rather than silently guessed.
-- Automated test suite covers core accounting invariants.
-- The system can reconstruct an imported history after a clean database rebuild.
+| Criterion | Met? |
+|-----------|------|
+| Import a representative exchange CSV (Binance) | Yes |
+| Add public wallet addresses and sync supported networks | Yes |
+| Reconcile own transfers across sources | Yes |
+| Cost basis with documented policy (weighted average v1) | Yes |
+| Realized results traceable to transactions/lots | Yes |
+| Missing data surfaced (incomplete disposals, unknown valuation) | Yes |
+| Automated tests for core invariants | Yes (ongoing expansion) |
+| Rebuild history after DB reset (re-import + recalculate) | Yes — user-operated |
+
+Professional validation of tax outcomes and official filing formats remains a **manual** step outside the product.
 
 ## 12. Assumptions and unresolved decisions
 

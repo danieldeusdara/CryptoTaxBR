@@ -242,7 +242,7 @@
         try
         {
             var result = await AcceptMatch.HandleAsync(
-                new AcceptTransferMatchCommand(ownerId, matchId),
+                new AcceptTransferMatchCommand(ownerId, matchId, ReviewerNotes: null),
                 CancellationToken.None);
 
             if (!result.IsSuccess)
@@ -272,7 +272,7 @@
         try
         {
             var result = await RejectMatch.HandleAsync(
-                new RejectTransferMatchCommand(ownerId, matchId),
+                new RejectTransferMatchCommand(ownerId, matchId, ReviewerNotes: null),
                 CancellationToken.None);
 
             if (!result.IsSuccess)
