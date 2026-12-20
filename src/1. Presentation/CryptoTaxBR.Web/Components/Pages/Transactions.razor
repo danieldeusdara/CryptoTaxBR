@@ -7,6 +7,8 @@
 @inject CalculateAccountingHandler CalculateAccounting
 @inject ReconcileOwnTransfersHandler ReconcileOwnTransfers
 @inject ActiveOwnerState ActiveOwner
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
 
 <PageTitle>Transações</PageTitle>
 
@@ -22,6 +24,21 @@
     @if (!string.IsNullOrEmpty(statusMessage))
     {
         <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
+    }
+
+    @if (promptRecalculateAfterSave)
+    {
+        <div class="ux-action-banner" role="region" aria-label="Próximo passo após salvar valor">
+            <p>Valor salvo. Recalcule a contabilidade para aplicar o valuation nos disposals.</p>
+            <div class="ux-action-banner__buttons">
+                <button type="button" class="primary" disabled="@busy" @onclick="RecalculateAccountingAsync">
+                    Recalcular contabilidade agora
+                </button>
+                <button type="button" class="ghost" disabled="@busy" @onclick="DismissRecalculatePrompt">
+                    Depois
+                </button>
+            </div>
+        </div>
     }
 
     <section class="toolbar">
@@ -52,8 +69,16 @@
         </button>
     </section>
 
-    <section class="valuation-section">
+    <section id="valorar-alienacoes"
+             class="valuation-section @(incompleteValuations.Count > 0 ? "valuation-section--pending" : null)">
         <h2>Valorar alienações incompletas</h2>
+        @if (incompleteValuations.Count > 0)
+        {
+            <p class="valuation-pending-count" role="status">
+                <span class="badge badge-warning">@incompleteValuations.Count pendente(s)</span>
+                — use os formulários abaixo ou filtre a lista inferior.
+            </p>
+        }
         <p class="hint">
             Transações com disposal incompleto na contabilidade. Informe o valor em reais da perna
             (ex.: valor do swap na saída ou na entrada do criptoativo).
@@ -69,7 +94,7 @@
         {
             @foreach (var row in incompleteValuations)
             {
-                <article class="valuation-card">
+                <article class="valuation-card valuation-card--incomplete">
                     <header>
                         <strong>@row.OccurredAt.ToLocalTime().ToString("g")</strong>
                         <span class="badge badge-warning">Incompleta</span>
@@ -150,7 +175,16 @@
                         <tr class="@GetRowClass(item, incompleteTransactionIds)">
                             <td>@item.OccurredAt.ToLocalTime().ToString("g")</td>
                             <td><span class="badge badge-neutral">@item.TransactionType</span></td>
-                            <td><span class="badge badge-neutral">@item.Status</span></td>
+                            <td>
+                                @if (incompleteTransactionIds.Contains(item.Id))
+                                {
+                                    <span class="badge badge-warning" title="Falta valor em R$ em pelo menos uma perna">Valor pendente</span>
+                                }
+                                else
+                                {
+                                    <span class="badge badge-neutral">@item.Status</span>
+                                }
+                            </td>
                             <td>@(item.ImportOriginLabel ?? "—")</td>
                             <td>
                                 @if (item.IsOwnTransfer)
@@ -201,14 +235,57 @@
     private string? statusMessage;
     private bool statusOk = true;
     private bool showIncompleteOnly;
+    private bool promptRecalculateAfterSave;
+    private bool navigationFocusApplied;
     private string tolerancePercentText = "0.5";
     private string timeWindowHoursText = "48";
 
     protected override async Task OnInitializedAsync()
     {
         await ActiveOwner.EnsureInitializedAsync();
+        ApplyNavigationFocusFromUri();
         await RefreshAsync();
     }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !navigationFocusApplied && ShouldFocusValuationSection())
+        {
+            navigationFocusApplied = true;
+            await Js.InvokeVoidAsync("cryptotaxScrollToElement", "valorar-alienacoes");
+        }
+    }
+
+    private void ApplyNavigationFocusFromUri()
+    {
+        if (!ShouldFocusValuationSection())
+        {
+            return;
+        }
+
+        showIncompleteOnly = true;
+    }
+
+    private bool ShouldFocusValuationSection()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        if (uri.Fragment.Contains("valorar-alienacoes", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrEmpty(uri.Query))
+        {
+            return false;
+        }
+
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+        return query.TryGetValue("incompletas", out var value)
+            && (string.Equals(value.ToString(), "1", StringComparison.Ordinal)
+                || string.Equals(value.ToString(), "true", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void DismissRecalculatePrompt() => promptRecalculateAfterSave = false;
 
     private async Task RefreshAsync()
     {
@@ -287,7 +364,8 @@
             if (result.IsSuccess)
             {
                 statusOk = true;
-                statusMessage = $"Valor R$ {valueBrl:N2} salvo. Recalcule a contabilidade para atualizar os disposals.";
+                promptRecalculateAfterSave = true;
+                statusMessage = $"Valor R$ {valueBrl.ToString("N2", PtBr)} salvo com sucesso.";
                 await RefreshAsync();
             }
             else
@@ -322,6 +400,7 @@
                 : result.Error?.Message ?? "Falha ao recalcular contabilidade.";
             if (result.IsSuccess)
             {
+                promptRecalculateAfterSave = false;
                 await RefreshAsync();
             }
         }

@@ -631,6 +631,56 @@ button.ghost {
     background: var(--color-warning-bg, #fffbeb);
 }
 
+.transactions-page .row-incomplete-disposal td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-warning, #d97706);
+}
+
+.transactions-page .valuation-section--pending {
+    padding: 1rem 1.1rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-warning-border, #fcd34d);
+    background: var(--color-warning-bg, #fffbeb);
+}
+
+.transactions-page .valuation-pending-count {
+    margin: 0 0 0.75rem;
+    font-size: 0.875rem;
+}
+
+.transactions-page .valuation-card--incomplete {
+    border-color: var(--color-warning-border, #fcd34d);
+}
+
+.scroll-focus-target {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 4px;
+}
+
+.ux-action-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+}
+
+.ux-action-banner p {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.ux-action-banner__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
 .transactions-page .valuation-section {
     margin-bottom: 2rem;
 }
@@ -870,6 +920,63 @@ button.ghost {
     font-weight: 500;
 }
 
+.dashboard-page .dashboard-steps {
+    margin: 0.65rem 0 0;
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.dashboard-page .dashboard-steps li + li {
+    margin-top: 0.35rem;
+}
+
+.dashboard-page .dashboard-alert-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 0.85rem;
+}
+
+.dashboard-page .dashboard-alert-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.1rem;
+}
+
+.dashboard-page .dashboard-alert-card--active {
+    border-color: var(--color-warning-border, #fcd34d);
+    background: var(--color-warning-bg, #fffbeb);
+}
+
+.dashboard-page .dashboard-alert-card__label {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    margin-bottom: 0.35rem;
+}
+
+.dashboard-page .dashboard-alert-card__value {
+    display: block;
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 0.35rem;
+}
+
+.dashboard-page .dashboard-alert-card__hint {
+    margin: 0 0 0.65rem;
+    font-size: 0.8125rem;
+}
+
+.dashboard-page .dashboard-alert-card__action {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.dashboard-page .dashboard-alert-card__action.primary-link {
+    color: var(--color-primary);
+}
+
 .dashboard-page .meta-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
@@ -940,6 +1047,17 @@ button.ghost {
 
 .dashboard-page .shortcut-card:hover:not(:disabled) {
     border-color: var(--color-border-strong);
+}
+
+.dashboard-page .shortcut-card--emphasis {
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
+    color: var(--color-primary);
+}
+
+.catalog button.btn-export-json,
+.catalog .btn-export-json {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 35%, transparent);
 }
 
 @media (max-width: 640px) {

@@ -12,7 +12,10 @@
 <main class="catalog report-summary">
     <header class="page-header">
         <h1>Resumo mensal fiscal</h1>
-        <p class="hint">Resumo mensal a partir da contabilidade (custo médio). Calcule a contabilidade antes do resumo fiscal.</p>
+        <p class="hint">
+            Resumo mensal a partir da contabilidade (custo médio). Calcule a contabilidade antes do resumo fiscal.
+            Use <strong>Gerar GCAP / DARF / DeCripto</strong> para ver a prévia e, no modal, <strong>Exportar JSON</strong> (dados estruturados, não layout oficial da Receita).
+        </p>
     </header>
 
     <div class="toolbar">
@@ -106,7 +109,7 @@
                                         disabled="@(busy || !row.CanGenerateNationalFiscalDocuments)"
                                         title="@NationalDocTitle(row)"
                                         @onclick="() => GenerateGcapAsync(row)">
-                                    Gerar GCAP
+                                    GCAP + JSON
                                 </button>
                                 @if (!string.IsNullOrEmpty(row.GcapDocumentId))
                                 {
@@ -121,7 +124,7 @@
                                         disabled="@(busy || !row.CanGenerateNationalFiscalDocuments)"
                                         title="@NationalDocTitle(row)"
                                         @onclick="() => GenerateDarfAsync(row)">
-                                    Gerar DARF
+                                    DARF + JSON
                                 </button>
                                 @if (!string.IsNullOrEmpty(row.DarfDocumentId))
                                 {
@@ -184,7 +187,7 @@
                                     disabled="@(busy || !row.CanGenerateDeCriptoReport)"
                                     title="@DeCriptoTitle(row)"
                                     @onclick="() => GenerateDeCriptoAsync(row)">
-                                Gerar DeCripto
+                                DeCripto + JSON
                             </button>
                         </td>
                         <td class="num">@FormatMoney(row.TotalDisposalsExteriorBrl)</td>
@@ -219,8 +222,9 @@
             </dl>
             <footer class="fiscal-preview-footer">
                 <button type="button"
-                        class="primary"
+                        class="primary btn-export-json"
                         disabled="@(previewExport is null)"
+                        title="Baixa arquivo .json com todos os campos do documento (não é layout oficial da Receita)"
                         @onclick="DownloadPreviewAsync">
                     Exportar JSON
                 </button>
@@ -458,12 +462,12 @@
 
     private static string NationalDocTitle(MonthlyTaxSummaryResponse row) =>
         row.CanGenerateNationalFiscalDocuments
-            ? "Gerar documento estruturado (nacional com IR devido)"
+            ? "Abre prévia e permite exportar JSON estruturado (GCAP ou DARF)"
             : "Disponível quando o resumo estiver calculado e houver IR nacional devido";
 
     private static string DeCriptoTitle(MonthlyTaxSummaryResponse row) =>
         row.CanGenerateDeCriptoReport
-            ? "Gerar conteúdo DeCripto (IN 2291)"
+            ? "Abre prévia DeCripto (IN 2291) e exportação JSON"
             : "Disponível a partir de 07/2026 com bases IN 2291 apuradas";
 
     private static string ShortId(string id) =>

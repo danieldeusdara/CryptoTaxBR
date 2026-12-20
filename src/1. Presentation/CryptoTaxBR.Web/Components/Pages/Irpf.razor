@@ -31,13 +31,23 @@
         <button type="button" class="primary" @onclick="GenerateAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
             Gerar posição
         </button>
+        @if (response is not null)
+        {
+            <button type="button"
+                    class="primary btn-export-json"
+                    disabled="@busy"
+                    title="@($"Baixa irpf-posicao-bens-{selectedYear}.json com linhas de bens e custo médio")"
+                    @onclick="ExportJsonAsync">
+                Exportar JSON
+            </button>
+        }
     </section>
 
     @if (response is null)
     {
         <div class="empty-state">
             <strong>Nenhuma posição gerada</strong>
-            Escolha o ano e clique em Gerar posição para ver as linhas de criptoativos em 31/12.
+            Escolha o ano e clique em Gerar posição. Depois use Exportar JSON para baixar o arquivo estruturado de bens e direitos.
         </div>
     }
     else
@@ -52,7 +62,11 @@
                     Posição em @response.ReferenceDate.ToString("dd/MM/yyyy")<br />
                     Gerado em @response.GeneratedAt.ToLocalTime().ToString("g")
                 </div>
-                <button type="button" class="primary" disabled="@busy" @onclick="ExportJsonAsync">
+                <button type="button"
+                        class="primary btn-export-json"
+                        disabled="@busy"
+                        title="@($"Baixa irpf-posicao-bens-{response.Year}.json")"
+                        @onclick="ExportJsonAsync">
                     Exportar JSON
                 </button>
             </div>

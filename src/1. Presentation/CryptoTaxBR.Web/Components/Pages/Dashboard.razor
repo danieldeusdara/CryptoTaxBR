@@ -51,9 +51,13 @@
         </div>
         @if (data?.FiscalSummary is null)
         {
-            <div class="empty-state">
-                <strong>Sem resumos fiscais</strong>
-                Calcule a contabilidade e o resumo mensal para ver alienações e imposto estimado aqui.
+            <div class="empty-state dashboard-empty-steps">
+                <strong>Sem resumos fiscais ainda</strong>
+                <ol class="dashboard-steps">
+                    <li><a href="/imports">Importar CSV</a> da exchange ou use <a href="/wallets">Carteiras</a> para sincronizar blockchain.</li>
+                    <li>Revise <a href="/transactions#valorar-alienacoes">transações incompletas</a> e informe valores em R$, se necessário.</li>
+                    <li>Use <strong>Recalcular tudo</strong> nos atalhos ou em <a href="/accounting">Contabilidade</a> e depois em <a href="/resumo">Resumo mensal</a>.</li>
+                </ol>
             </div>
         }
         else
@@ -125,21 +129,49 @@
         }
         else
         {
-            <div class="meta-grid">
-                <div class="meta-item">
-                    <span>Transações com alienação incompleta (sem valor em R$ na perna)</span>
-                    <strong class="@AlertClass(data.Alerts.IncompleteDisposalTransactionCount)">
+            <div class="dashboard-alert-grid">
+                <article class="dashboard-alert-card @(data.Alerts.IncompleteDisposalTransactionCount > 0 ? "dashboard-alert-card--active" : null)">
+                    <span class="dashboard-alert-card__label">Alienações sem valor em R$ na perna</span>
+                    <strong class="dashboard-alert-card__value @AlertClass(data.Alerts.IncompleteDisposalTransactionCount)">
                         @data.Alerts.IncompleteDisposalTransactionCount
                     </strong>
-                    <a href="/transactions">Revisar transações →</a>
-                </div>
-                <div class="meta-item">
-                    <span>Carteiras sem escopo fiscal (TaxCustodyScope)</span>
-                    <strong class="@AlertClass(data.Alerts.WalletsWithoutTaxCustodyScopeCount)">
+                    <p class="hint dashboard-alert-card__hint">
+                        @(data.Alerts.IncompleteDisposalTransactionCount > 0
+                            ? "Informe o valor manual em swaps ou disposals sem cotação automática."
+                            : "Nenhuma transação pendente de valuation manual.")
+                    </p>
+                    @if (data.Alerts.IncompleteDisposalTransactionCount > 0)
+                    {
+                        <a class="dashboard-alert-card__action primary-link" href="/transactions#valorar-alienacoes">
+                            Valorar agora →
+                        </a>
+                    }
+                    else
+                    {
+                        <a class="dashboard-alert-card__action" href="/transactions">Ver transações</a>
+                    }
+                </article>
+                <article class="dashboard-alert-card @(data.Alerts.WalletsWithoutTaxCustodyScopeCount > 0 ? "dashboard-alert-card--active" : null)">
+                    <span class="dashboard-alert-card__label">Carteiras sem escopo fiscal (TaxCustodyScope)</span>
+                    <strong class="dashboard-alert-card__value @AlertClass(data.Alerts.WalletsWithoutTaxCustodyScopeCount)">
                         @data.Alerts.WalletsWithoutTaxCustodyScopeCount
                     </strong>
-                    <a href="/wallets">Configurar carteiras →</a>
-                </div>
+                    <p class="hint dashboard-alert-card__hint">
+                        @(data.Alerts.WalletsWithoutTaxCustodyScopeCount > 0
+                            ? "Defina Nacional, Exterior ou Blockchain para cada carteira."
+                            : "Todas as carteiras têm escopo fiscal definido.")
+                    </p>
+                    @if (data.Alerts.WalletsWithoutTaxCustodyScopeCount > 0)
+                    {
+                        <a class="dashboard-alert-card__action primary-link" href="/wallets#escopo-fiscal">
+                            Configurar escopo →
+                        </a>
+                    }
+                    else
+                    {
+                        <a class="dashboard-alert-card__action" href="/wallets">Abrir carteiras</a>
+                    }
+                </article>
             </div>
         }
     </section>
@@ -149,6 +181,13 @@
             <h2>Atalhos rápidos</h2>
         </div>
         <div class="dashboard-shortcuts">
+            <button type="button"
+                    class="shortcut-card shortcut-card--emphasis"
+                    disabled="@(busy || ActiveOwner.OwnerId is null)"
+                    title="Recalcula contabilidade e, em seguida, o resumo mensal fiscal"
+                    @onclick="RecalculateAllAsync">
+                Recalcular tudo
+            </button>
             <a class="shortcut-card" href="/imports">Importar CSV</a>
             <a class="shortcut-card" href="/wallets">Sincronizar blockchain</a>
             <button type="button"
@@ -247,6 +286,47 @@
                 ? "Contabilidade recalculada. Atualizando dashboard…"
                 : result.Error?.Message ?? "Falha ao recalcular contabilidade.";
             if (result.IsSuccess)
+            {
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RecalculateAllAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var accountingResult = await CalculateAccounting.HandleAsync(
+                new CalculateAccountingCommand(ownerId),
+                CancellationToken.None);
+
+            if (!accountingResult.IsSuccess)
+            {
+                statusOk = false;
+                statusMessage = accountingResult.Error?.Message ?? "Falha ao recalcular contabilidade.";
+                return;
+            }
+
+            var summaryResult = await CalculateSummaries.HandleAsync(
+                new CalculateMonthlyTaxSummariesCommand(ownerId),
+                CancellationToken.None);
+
+            statusOk = summaryResult.IsSuccess;
+            statusMessage = summaryResult.IsSuccess
+                ? $"Pipeline concluído: contabilidade atualizada e resumo mensal em {summaryResult.Value!.Count} período(s)."
+                : summaryResult.Error?.Message ?? "Contabilidade OK, mas falha ao gerar resumo mensal.";
+
+            if (summaryResult.IsSuccess)
             {
                 await LoadAsync();
             }

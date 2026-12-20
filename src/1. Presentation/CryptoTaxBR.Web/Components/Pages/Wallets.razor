@@ -37,7 +37,8 @@
         <button type="submit" disabled="@busy">Criar titular</button>
     </form>
 
-    <h2>Listagem</h2>
+    <h2 id="escopo-fiscal">Listagem</h2>
+    <p class="hint">Coluna <strong>Escopo fiscal</strong>: defina Nacional, Exterior ou Blockchain e salve antes de recalcular a contabilidade.</p>
     <button type="button" @onclick="LoadWalletsAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
         Atualizar carteiras
     </button>
