@@ -1,0 +1,325 @@
+@page "/"
+@page "/dashboard"
+@using CryptoTaxBR.Application.Features.Accounting
+@using CryptoTaxBR.Application.Features.Dashboard
+@using CryptoTaxBR.Application.Features.Reporting
+@inject GetDashboardHandler GetDashboard
+@inject CalculateAccountingHandler CalculateAccounting
+@inject CalculateMonthlyTaxSummariesHandler CalculateSummaries
+@inject GenerateIrpfAssetPositionsHandler GenerateIrpfPositions
+@inject ActiveOwnerState ActiveOwner
+
+<PageTitle>Dashboard — CryptoTax BR</PageTitle>
+
+<main class="catalog dashboard-page">
+    <header class="page-header">
+        <h1>Dashboard</h1>
+        <p class="hint">Visão consolidada do titular ativo para apuração e posição de bens.</p>
+    </header>
+
+  @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <p class="alert @(statusOk ? "alert-success" : "alert-error")" role="status">@statusMessage</p>
+    }
+
+    <section class="dashboard-section">
+        <div class="dashboard-section-head">
+            <h2>Titular ativo</h2>
+        </div>
+        @if (ActiveOwner.OwnerId is null)
+        {
+            <div class="empty-state dashboard-owner-empty">
+                <strong>Nenhum titular selecionado</strong>
+                Cadastre um titular em <a href="/wallets">Carteiras</a> ou use o seletor na barra superior.
+            </div>
+        }
+        else
+        {
+            <div class="stat-cards">
+                <div class="stat-card">
+                    <div class="label">Nome</div>
+                    <div class="value muted">@ActiveOwner.DisplayName</div>
+                </div>
+            </div>
+        }
+    </section>
+
+    <section class="dashboard-section">
+        <div class="dashboard-section-head">
+            <h2>Resumo fiscal (@FiscalYearLabel)</h2>
+            <a class="dashboard-link" href="/resumo">Abrir resumo mensal →</a>
+        </div>
+        @if (data?.FiscalSummary is null)
+        {
+            <div class="empty-state">
+                <strong>Sem resumos fiscais</strong>
+                Calcule a contabilidade e o resumo mensal para ver alienações e imposto estimado aqui.
+            </div>
+        }
+        else
+        {
+            var fiscal = data.FiscalSummary;
+            <p class="hint">
+                Totais do ano @fiscal.Year a partir dos resumos mensais salvos.
+                IR nacional já reflete a isenção mensal de R$ 35 mil por mercado (quando aplicável).
+            </p>
+            <div class="stat-cards">
+                <div class="stat-card">
+                    <div class="label">Alienações — Nacional</div>
+                    <div class="value">@FormatMoneyCard(fiscal.TotalDisposalsNationalBrl)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Alienações — Exterior</div>
+                    <div class="value">@FormatMoneyCard(fiscal.TotalDisposalsExteriorBrl)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Ganho líquido estimado</div>
+                    <div class="value">@FormatMoneyCard(fiscal.EstimatedNetProfitOrLossBrl)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Imposto estimado (IR)</div>
+                    <div class="value">@FormatMoneyCard(fiscal.EstimatedTaxDueBrl)</div>
+                </div>
+            </div>
+        }
+    </section>
+
+    <section class="dashboard-section">
+        <div class="dashboard-section-head">
+            <h2>Posição de bens (IRPF)</h2>
+            <a class="dashboard-link" href="/irpf">Abrir IRPF →</a>
+        </div>
+        @if (data?.AssetPosition is null)
+        {
+            <div class="empty-state">
+                <strong>Posição não disponível</strong>
+                Gere a posição em <a href="/irpf">IRPF</a> ou use o atalho abaixo após cadastrar transações.
+            </div>
+        }
+        else
+        {
+            var position = data.AssetPosition;
+            <p class="hint">
+                Snapshot em @position.ReferenceDate.ToString("dd/MM/yyyy") (ano-calendário @position.Year).
+            </p>
+            <div class="stat-cards">
+                <div class="stat-card">
+                    <div class="label">Ativos com saldo</div>
+                    <div class="value">@position.AssetCountWithBalance</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Valor total de aquisição</div>
+                    <div class="value">@FormatMoneyCard(position.TotalAcquisitionValueBrl)</div>
+                </div>
+            </div>
+        }
+    </section>
+
+    <section class="dashboard-section">
+        <div class="dashboard-section-head">
+            <h2>Alertas e pendências</h2>
+        </div>
+        @if (data is null)
+        {
+            <p class="hint">Carregue o dashboard para ver pendências.</p>
+        }
+        else
+        {
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <span>Transações com alienação incompleta (sem valor em R$ na perna)</span>
+                    <strong class="@AlertClass(data.Alerts.IncompleteDisposalTransactionCount)">
+                        @data.Alerts.IncompleteDisposalTransactionCount
+                    </strong>
+                    <a href="/transactions">Revisar transações →</a>
+                </div>
+                <div class="meta-item">
+                    <span>Carteiras sem escopo fiscal (TaxCustodyScope)</span>
+                    <strong class="@AlertClass(data.Alerts.WalletsWithoutTaxCustodyScopeCount)">
+                        @data.Alerts.WalletsWithoutTaxCustodyScopeCount
+                    </strong>
+                    <a href="/wallets">Configurar carteiras →</a>
+                </div>
+            </div>
+        }
+    </section>
+
+    <section class="dashboard-section">
+        <div class="dashboard-section-head">
+            <h2>Atalhos rápidos</h2>
+        </div>
+        <div class="dashboard-shortcuts">
+            <a class="shortcut-card" href="/imports">Importar CSV</a>
+            <a class="shortcut-card" href="/wallets">Sincronizar blockchain</a>
+            <button type="button"
+                    class="shortcut-card"
+                    disabled="@(busy || ActiveOwner.OwnerId is null)"
+                    @onclick="RecalculateAccountingAsync">
+                Recalcular contabilidade
+            </button>
+            <button type="button"
+                    class="shortcut-card"
+                    disabled="@(busy || ActiveOwner.OwnerId is null)"
+                    @onclick="CalculateMonthlySummaryAsync">
+                Gerar resumo mensal
+            </button>
+            <button type="button"
+                    class="shortcut-card"
+                    disabled="@(busy || ActiveOwner.OwnerId is null)"
+                    @onclick="GenerateIrpfAsync">
+                Gerar IRPF (31/12)
+            </button>
+        </div>
+        <p class="hint">Sincronização blockchain: abra Carteiras e use o botão na carteira desejada.</p>
+    </section>
+
+    <div class="toolbar">
+        <button type="button" class="ghost" @onclick="LoadAsync" disabled="@(busy || ActiveOwner.OwnerId is null)">
+            Atualizar dashboard
+        </button>
+    </div>
+</main>
+
+@code {
+    private GetDashboardResponse? data;
+    private bool busy;
+    private string? statusMessage;
+    private bool statusOk = true;
+
+    private string FiscalYearLabel =>
+        data?.FiscalSummary is { } fiscal
+            ? fiscal.Year.ToString(PtBr)
+            : "ano corrente ou último com dados";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActiveOwner.EnsureInitializedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            data = null;
+            statusMessage = null;
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await GetDashboard.HandleAsync(new GetDashboardQuery(ownerId), CancellationToken.None);
+            if (result.IsSuccess && result.Value is not null)
+            {
+                data = result.Value;
+                statusOk = true;
+                statusMessage = null;
+            }
+            else
+            {
+                statusOk = false;
+                statusMessage = result.Error?.Message ?? "Falha ao carregar o dashboard.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RecalculateAccountingAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await CalculateAccounting.HandleAsync(
+                new CalculateAccountingCommand(ownerId),
+                CancellationToken.None);
+
+            statusOk = result.IsSuccess;
+            statusMessage = result.IsSuccess
+                ? "Contabilidade recalculada. Atualizando dashboard…"
+                : result.Error?.Message ?? "Falha ao recalcular contabilidade.";
+            if (result.IsSuccess)
+            {
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CalculateMonthlySummaryAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await CalculateSummaries.HandleAsync(
+                new CalculateMonthlyTaxSummariesCommand(ownerId),
+                CancellationToken.None);
+
+            statusOk = result.IsSuccess;
+            statusMessage = result.IsSuccess
+                ? $"Resumo mensal atualizado ({result.Value!.Count} período(s)). Recarregando…"
+                : result.Error?.Message ?? "Falha ao gerar resumo mensal.";
+            if (result.IsSuccess)
+            {
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task GenerateIrpfAsync()
+    {
+        if (ActiveOwner.OwnerId is not Guid ownerId)
+        {
+            return;
+        }
+
+        var year = DateTime.Now.Year - 1;
+        busy = true;
+        try
+        {
+            var result = await GenerateIrpfPositions.HandleAsync(
+                new GenerateIrpfAssetPositionsCommand(ownerId, year),
+                CancellationToken.None);
+
+            statusOk = result.IsSuccess;
+            statusMessage = result.IsSuccess
+                ? $"Posição IRPF {year} gerada com {result.Value!.Positions.Count} ativo(s). Recarregando…"
+                : result.Error?.Message ?? "Falha ao gerar posição IRPF.";
+            if (result.IsSuccess)
+            {
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string FormatMoneyCard(decimal value) => value.ToString("C0", PtBr);
+
+    private static string? AlertClass(int count) => count > 0 ? "dashboard-alert-warn" : null;
+
+    private static readonly System.Globalization.CultureInfo PtBr =
+        System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}

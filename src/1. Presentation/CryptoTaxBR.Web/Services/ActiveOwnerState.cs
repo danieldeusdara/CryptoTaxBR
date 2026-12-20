@@ -8,6 +8,7 @@ public sealed class ActiveOwnerState(IJSRuntime js, ListOwnerProfilesHandler lis
     public const string StorageKey = "cryptotaxbr.activeOwnerId";
 
     private bool _initialized;
+    private readonly SemaphoreSlim _initGate = new(1, 1);
 
     public Guid? OwnerId { get; private set; }
 
@@ -22,39 +23,52 @@ public sealed class ActiveOwnerState(IJSRuntime js, ListOwnerProfilesHandler lis
             return;
         }
 
-        IReadOnlyList<OwnerProfileResponse> owners;
+        await _initGate.WaitAsync(cancellationToken);
         try
         {
-            var listResult = await listOwners.HandleAsync(new ListOwnerProfilesQuery(), cancellationToken);
-            owners = listResult.IsSuccess ? listResult.Value! : [];
+            if (_initialized)
+            {
+                return;
+            }
+
+            IReadOnlyList<OwnerProfileResponse> owners;
+            try
+            {
+                var listResult = await listOwners.HandleAsync(new ListOwnerProfilesQuery(), cancellationToken);
+                owners = listResult.IsSuccess ? listResult.Value! : [];
+            }
+            catch
+            {
+                owners = [];
+            }
+
+            Owners = owners;
+
+            OwnerProfileResponse? selected = null;
+            var storedId = await TryReadStoredOwnerIdAsync();
+            if (storedId is not null)
+            {
+                selected = Owners.FirstOrDefault(owner => owner.Id == storedId.Value);
+            }
+
+            selected ??= Owners.Count == 1 ? Owners[0] : null;
+
+            if (selected is not null)
+            {
+                await ApplySelectionAsync(selected, persist: selected.Id != storedId);
+            }
+            else
+            {
+                OwnerId = null;
+                DisplayName = null;
+            }
+
+            _initialized = true;
         }
-        catch
+        finally
         {
-            owners = [];
+            _initGate.Release();
         }
-
-        Owners = owners;
-
-        OwnerProfileResponse? selected = null;
-        var storedId = await TryReadStoredOwnerIdAsync();
-        if (storedId is not null)
-        {
-            selected = Owners.FirstOrDefault(owner => owner.Id == storedId.Value);
-        }
-
-        selected ??= Owners.Count == 1 ? Owners[0] : null;
-
-        if (selected is not null)
-        {
-            await ApplySelectionAsync(selected, persist: selected.Id != storedId);
-        }
-        else
-        {
-            OwnerId = null;
-            DisplayName = null;
-        }
-
-        _initialized = true;
     }
 
     public async Task SetActiveAsync(OwnerProfileResponse owner, CancellationToken cancellationToken = default)

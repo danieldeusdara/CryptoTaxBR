@@ -797,6 +797,101 @@ button.ghost {
     text-align: start;
 }
 
+.dashboard-page .dashboard-section {
+    margin-bottom: 2rem;
+}
+
+.dashboard-page .dashboard-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.dashboard-page .dashboard-section-head h2 {
+    margin: 0;
+    font-size: 1.125rem;
+}
+
+.dashboard-page .dashboard-link {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.dashboard-page .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.75rem;
+}
+
+.dashboard-page .meta-item {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 0.85rem 1rem;
+}
+
+.dashboard-page .meta-item span {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    margin-bottom: 0.35rem;
+}
+
+.dashboard-page .meta-item strong {
+    display: block;
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 0.35rem;
+}
+
+.dashboard-page .meta-item a {
+    font-size: 0.8125rem;
+}
+
+.dashboard-page .dashboard-alert-warn {
+    color: var(--color-warning);
+}
+
+.dashboard-page .dashboard-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    gap: 0.65rem;
+}
+
+.dashboard-page .shortcut-card {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3rem;
+    padding: 0.65rem 0.85rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: var(--shadow-sm);
+}
+
+.dashboard-page button.shortcut-card {
+    font-family: inherit;
+}
+
+.dashboard-page button.shortcut-card:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.dashboard-page .shortcut-card:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
+}
+
 @media (max-width: 640px) {
     .app-header-inner {
         flex-direction: column;
